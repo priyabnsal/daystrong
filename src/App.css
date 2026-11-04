@@ -253,6 +253,17 @@ main { padding-top: 34px; }
 .library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .library-grid .video-card { padding: 12px; }
 .library-grid .video-art { width: 75px; height: 95px; }
+.saved-workouts { margin-top: 20px; }
+.saved-workouts .section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.saved-workout-form { display: grid; gap: 15px; margin: 18px 0; }
+.saved-workout-grid { display: grid; gap: 14px; margin-top: 18px; }
+.saved-workout-item { min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.saved-workout-item .video-card { border: 0; padding: 0; background: transparent; }
+.art-personal { background: #e8edde; color: #557342; }
+.saved-workout-note { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
+.saved-workout-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.saved-workout-actions .text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.saved-workout-item .saved-workout-actions { margin-top: 10px; }
 .playlist-link { display: flex; justify-content: space-between; align-items: center; gap: 15px; text-decoration: none; border: 1px solid #dce4cb; padding: 19px; margin-top: 26px; border-radius: 13px; background: #edf1e2; color: #60734c; }
 .playlist-link strong { font-size: 13px; display: block; }
 .playlist-link small { display: block; font-size: 10px; line-height: 1.6; margin-top: 5px; color: #7c896d; }

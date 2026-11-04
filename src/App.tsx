@@ -10,6 +10,8 @@ import { SessionNotes, WorkoutMode } from './WorkoutMode'
 import { ProgressInsights } from './ProgressInsights'
 import { WeightTracker } from './WeightTracker'
 import { CalendarSwap } from './CalendarSwap'
+import { SavedWorkoutLibrary } from './SavedWorkoutLibrary'
+import type { SavedWorkout } from './savedWorkouts'
 import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
 import type { Video, Workout } from './program'
 import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
@@ -101,14 +103,15 @@ function Plan({ days, state, choose, today, commit }: { days: Workout[]; state: 
   </>
 }
 
-function VideoLibrary({ play }: { play: (video: Video) => void }) {
+function VideoLibrary({ state, commit, play }: { state: AppState; commit: Commit; play: (video: Video | SavedWorkout) => void }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const matches = videos.filter((video) => (filter === 'All' || category(video) === filter) && `${video.exact_title} ${video.channel} ${video.target}`.toLowerCase().includes(search.toLowerCase()))
   return <>
     <div className="page-heading"><div><p className="eyebrow">40 VERIFIED WORKOUTS</p><h1>Find your next move.</h1><p className="subtitle">Play any workout. Keep today's prescription in mind.</p></div><Library className="page-icon" /></div>
     <label className="search-field"><Search size={20} /><input type="search" aria-label="Search workouts" placeholder="Search workouts, trainers or muscle groups..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-    <div className="filter-tabs">{['All', 'Strength', 'Yoga', 'Cardio', 'Core', 'Warm-up'].map((item) => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item}>{item}</button>)}</div>
+    <SavedWorkoutLibrary state={state} commit={commit} search={search} play={play} />
+    <div className="filter-tabs" aria-label="Programme video category">{['All', 'Strength', 'Yoga', 'Cardio', 'Core', 'Warm-up'].map((item) => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item}>{item}</button>)}</div>
     <div className="section-heading"><h2>Your workout library</h2><span className="small muted">{matches.length} videos</span></div>
     {matches.length ? <div className="library-grid">{matches.map((video) => <VideoCard key={video.video_id} video={video} play={() => play(video)} />)}</div> : <div className="panel empty-state"><Search size={30} /><h3>No matching workouts.</h3><p>Try a trainer, muscle group or a different filter.</p><button className="button secondary" onClick={() => { setSearch(''); setFilter('All') }}>Clear filters</button></div>}
     <a className="playlist-link" href={PLAYLIST_URL} target="_blank" rel="noopener noreferrer"><span><strong>Your private YouTube playlist</strong><small>120 entries in programme order. Sign in to its owner account on YouTube.</small></span><ArrowUpRight size={22} /></a>
@@ -153,7 +156,7 @@ function App() {
   const days = schedule(state.startDate, state.calendar?.[state.startDate])
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
-  const [video, setVideo] = useState<Video | null>(null)
+  const [video, setVideo] = useState<Video | SavedWorkout | null>(null)
   const [settings, setSettings] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState('')
   const [dataRevision, setDataRevision] = useState(0)
@@ -205,12 +208,12 @@ function App() {
       {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
       {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} />}
       {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} />}
-      {tab === 'Library' && <VideoLibrary play={setVideo} />}
+      {tab === 'Library' && <VideoLibrary key={dataRevision} state={state} commit={commit} play={setVideo} />}
       {tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
       <footer className="page-footer"><span><Leaf size={15} /> Progress, not punishment.</span><span>Local data. Real rest. Your own pace.</span></footer>
     </main>
     <nav className="mobile-nav" aria-label="Mobile navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon size={21} /><span>{name}</span></button>)}</nav>
-    {video && <VideoPlayer key={video.video_id} video={video} online={online} close={() => setVideo(null)} />}
+    {video && <VideoPlayer key={'videoId' in video ? video.videoId : video.video_id} video={video} online={online} close={() => setVideo(null)} />}
     {settings && <Modal title="Your space, your settings" close={() => setSettings(false)}>
       <div className="settings-content"><div className="privacy-note"><ShieldCheck size={24} /><div><strong>Private by design, local by choice.</strong><p>No account or cloud database. Logs stay in this browser; clearing site data removes them. Hosting the app later does not automatically sync your data.</p></div></div>
         <section><h3>Install on your phone</h3><p><strong>iPhone:</strong> open the eventual HTTPS app address in Safari, use Share (or More) &rarr; Add to Home Screen, then Open as Web App if offered.</p><p><strong>Android:</strong> open the HTTPS address in Chrome and choose Install app / Add to Home screen.</p>{install && <button className="button primary full" onClick={async () => { await install.prompt(); const choice = await install.userChoice; setSettingsMessage(choice.outcome === 'accepted' ? 'Installation accepted. Follow your browser’s instructions.' : 'Installation dismissed. You can try again from your browser menu.'); setInstall(null) }}><ArrowDownToLine size={17} /> Install DayStrong</button>}<p className="callout small"><strong>Local preview is on this computer.</strong> A phone cannot use this computer's localhost address. Phone installation needs a reachable HTTPS host, such as a later Azure deployment. LAN HTTP is not enough for full PWA installation/offline support.</p></section>

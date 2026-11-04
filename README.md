@@ -31,6 +31,11 @@ npm exec --yes --package=npm@11 -- npm ci
   confirmation before moving recorded history, and an original-date reset.
   Logs follow their original session IDs; daily check-ins never move.
 - Forty verified individual videos, in-session playback order and a searchable library.
+- A separate **My saved workouts** library for personal YouTube video links,
+  with your own names/notes, search, editing, confirmed removal and playback.
+  Watch, short, live and embed URLs are normalized to an individual video;
+  duplicates are rejected. Saving never changes the 84-day plan or completes
+  workouts. Personal links and metadata are not reviewed or verified.
 - Explicit **Complete**, **Rest day**, and **Not done** outcomes for each day.
 - Rest/missed outcomes are not counted as completed required workouts.
 - Prescribed exercise cards with per-set/per-side load, reps/time and RPE logs.
@@ -67,6 +72,11 @@ It is **not encrypted** and does not sync across devices. Anyone with access to
 the browser profile may access it. Export before clearing browser/site data,
 switching devices, changing browsers, or moving to a different hosting origin.
 Backups contain personal fitness logs and should be kept private.
+Saved YouTube links and labels stay device-local and are included in backups;
+they are not added to your YouTube account or playlist. No video metadata is
+automatically fetched. Opening the player still requires explicit **Load video**
+consent. The personal library supports up to 200 links and stays visible/editable
+offline, but video playback requires internet.
 
 Changing the start date creates a different workout-log namespace; old logs
 remain in backups and reappear if that original start date is restored.

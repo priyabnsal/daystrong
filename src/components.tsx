@@ -5,6 +5,8 @@ import { category, setRows, sessionKey } from './program'
 import type { Exercise, Video, Workout } from './program'
 import { dailySchema, setEntrySchema } from './storage'
 import type { AppState, DailyLog, SetEntry } from './storage'
+import { savedWorkoutUrl } from './savedWorkouts'
+import type { SavedWorkout } from './savedWorkouts'
 
 export type Commit = (state: AppState, replaceInvalid?: boolean) => boolean
 
@@ -32,24 +34,27 @@ export function VideoCard({ video, index, play, compact = false }: { video: Vide
   </button>
 }
 
-export function VideoPlayer({ video, online, close }: { video: Video; online: boolean; close: () => void }) {
+export function VideoPlayer({ video, online, close }: { video: Video | SavedWorkout; online: boolean; close: () => void }) {
   const [consent, setConsent] = useState(false)
+  const personal = 'videoId' in video
+  const id = personal ? video.videoId : video.video_id
+  const title = personal ? video.title : video.exact_title
   return <Modal title="Workout player" close={close} wide>
     <div className="player-frame">
       {consent && online
         ? <iframe
-          src={`https://www.youtube-nocookie.com/embed/${video.video_id}?playsinline=1&rel=0`}
-          title={video.exact_title}
+          src={`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`}
+          title={title}
           allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
         />
         : <div className="player-placeholder"><Play size={42} /><strong>{online ? 'Ready when you are.' : 'You are offline.'}</strong><p>{online ? 'Load the YouTube player to start. Playback connects to Google/YouTube; your fitness logs are never sent.' : 'Your plan and logs still work. YouTube videos need an internet connection.'}</p>{online && <button className="button primary" onClick={() => setConsent(true)}><Play size={17} /> Load video</button>}</div>}
     </div>
-    <div className="player-content"><span className="eyebrow">{video.channel} &middot; {video.video_runtime_mm_ss}</span><h3>{video.exact_title}</h3>
-      <a className="button secondary full" href={video.url} target="_blank" rel="noopener noreferrer">Open in YouTube <ArrowUpRight size={17} /></a>
+    <div className="player-content"><span className="eyebrow">{personal ? 'YOUR SAVED LINK / NOT VERIFIED' : <>{video.channel} &middot; {video.video_runtime_mm_ss}</>}</span><h3>{title}</h3>
+      <a className="button secondary full" href={personal ? savedWorkoutUrl(video.videoId) : video.url} target="_blank" rel="noopener noreferrer">Open in YouTube <ArrowUpRight size={17} /></a>
       <p className="fine-print">If embedding or fullscreen is unavailable, use Open in YouTube. The app does not download videos or bypass YouTube restrictions.</p>
-      <details className="info-details"><summary>Equipment, adaptations &amp; source</summary><p><strong>Equipment:</strong> {video.equipment}</p><p><strong>Targets:</strong> {video.target}</p><p>{video.confirmed_exercises_and_limits}</p><p className="callout">{video.required_adaptations}</p><p className="fine-print">Link/channel/runtime verified {video.verified_date}; descriptions checked, not a frame-by-frame movement audit.</p></details>
+      {personal ? <><p className="callout">Your personal link has not been reviewed. Check the trainer, equipment, intensity and modifications before following it; your prescribed programme has not changed.</p>{video.notes && <p className="journal-note">{video.notes}</p>}</> : <details className="info-details"><summary>Equipment, adaptations &amp; source</summary><p><strong>Equipment:</strong> {video.equipment}</p><p><strong>Targets:</strong> {video.target}</p><p>{video.confirmed_exercises_and_limits}</p><p className="callout">{video.required_adaptations}</p><p className="fine-print">Link/channel/runtime verified {video.verified_date}; descriptions checked, not a frame-by-frame movement audit.</p></details>}
     </div>
   </Modal>
 }
