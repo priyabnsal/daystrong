@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DEFAULT_START, isISODate } from './program'
+import { DEFAULT_START, isCalendarOrder, isISODate } from './program'
 
 export const STORAGE_KEY = 'daystrong.state.v1'
 export const BACKUP_LIMIT = 5 * 1024 * 1024
@@ -33,6 +33,7 @@ const sessionSchema = z.object({
 export const stateSchema = z.object({
   schemaVersion: z.literal(1),
   startDate: dateSchema,
+  calendar: z.record(dateSchema, z.array(z.number()).refine(isCalendarOrder, 'Each session must appear exactly once')).refine((value) => Object.keys(value).length <= 1000).optional(),
   sessions: z.record(sessionKeySchema, sessionSchema).refine((value) => Object.keys(value).length <= 5000),
   daily: z.record(dateSchema, dailySchema).refine((value) => Object.keys(value).length <= 10000),
 }).strict()

@@ -103,7 +103,6 @@ export function ExerciseLog({ exercise, day, state, commit }: { exercise: Exerci
 }
 
 const dailyFields = [
-  { key: 'weight', label: 'Weight (kg)', placeholder: 'Optional', min: 1, max: 500, step: '0.1' },
   { key: 'protein', label: 'Protein (g)', placeholder: '105-110 goal', min: 0, max: 500, step: '1' },
   { key: 'steps', label: 'Steps', placeholder: 'Your baseline', min: 0, max: 200000, step: '1' },
   { key: 'sleep', label: 'Sleep (hours)', placeholder: '7-9 goal', min: 0, max: 24, step: '0.25' },
@@ -117,7 +116,7 @@ export function DailyForm({ value, date, save }: { value: DailyLog; date: string
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const numbers = Object.fromEntries(dailyFields.map((field) => [field.key, optionalNumber(data, field.key)]))
-    const parsed = dailySchema.safeParse({ ...numbers, energy: optionalNumber(data, 'energy'), notes: data.get('notes') || undefined, photoTaken: data.get('photoTaken') === 'on' })
+    const parsed = dailySchema.safeParse({ ...value, ...numbers, energy: optionalNumber(data, 'energy'), notes: data.get('notes') || undefined, photoTaken: data.get('photoTaken') === 'on' })
     if (!parsed.success) { setMessage('Check the entered values. Nothing was saved.'); return }
     setMessage(save(parsed.data) ? 'Check-in saved on this device.' : 'Not saved. See the storage message at the top.')
   }

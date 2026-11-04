@@ -25,6 +25,7 @@ export function ProgressInsights({ state, days, today }: { state: AppState; days
     <section className="panel weekly-insights" aria-label="Weekly insights">
       <div className="section-heading"><h2><TrendingUp size={19} /> Your week, in context.</h2><label><span>Summary week</span><select value={week} onChange={(event) => setWeek(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>Week {index + 1}</option>)}</select></label></div>
       <p className="section-intro">{formatDate(block[0].date)} - {formatDate(block[block.length - 1].date)} &middot; {block[0].weekly_focus}</p>
+      {state.calendar?.[state.startDate] && <p className="fine-print">Training-week groups follow the original sessions; custom dates may not be consecutive. Protein and sleep use those sessions&apos; assigned calendar dates.</p>}
       <dl className="insight-metrics">
         <div><dt>Required complete</dt><dd>{summary.completed} / {summary.required}</dd></div>
         <div><dt>Logged set/side entries</dt><dd>{summary.entries}</dd></div>

@@ -27,6 +27,9 @@ npm exec --yes --package=npm@11 -- npm ci
 
 - Device-local Today view and a reschedulable 84-day calendar.
 - Weekday split preserved when the start date changes; planned deloads retained.
+- Reviewable day swaps with adjacent hard-session recovery warnings, explicit
+  confirmation before moving recorded history, and an original-date reset.
+  Logs follow their original session IDs; daily check-ins never move.
 - Forty verified individual videos, in-session playback order and a searchable library.
 - Explicit **Complete**, **Rest day**, and **Not done** outcomes for each day.
 - Rest/missed outcomes are not counted as completed required workouts.
@@ -44,6 +47,9 @@ npm exec --yes --package=npm@11 -- npm ci
   Missing values are excluded rather than counted as zero.
 - Optional daily weight, seven-day weight average, protein, steps, sleep, energy,
   waist/hip measurements and a photo-taken checkbox. Images are not uploaded.
+- A dated weight editor on Today and Progress, with update/delete controls,
+  7/30/84-day/all-time graphs and a seven-calendar-day moving-average trend.
+  Graph spacing uses actual dates; missing days are not filled with zero.
 - Local-only storage, validated JSON export/import and corrupt-data protection.
 - Offline app shell, calendar and logs after an initial online visit.
 - Android home-screen installation and iPhone Safari Add to Home Screen support.
@@ -65,6 +71,16 @@ Backups contain personal fitness logs and should be kept private.
 Changing the start date creates a different workout-log namespace; old logs
 remain in backups and reappear if that original start date is restored.
 Daily check-ins always remain tied to their actual calendar date.
+Weight entry defaults to today's actual date, even while previewing another
+workout. Future-dated measurements cannot be added; any previously imported
+future entries are excluded from graphs and can be selected for correction.
+
+Use **Plan > Move or swap workout dates** to review and confirm a swap within
+the 84-day schedule. One session remains on each date. Original training weeks,
+phase/deload prescriptions and exercise targets move with their sessions.
+Week selectors and summaries therefore represent original training-week
+groups, not necessarily consecutive calendar weeks after custom swaps.
+Recovery warnings are a basic check, not a medical assessment or guarantee.
 
 ## Install on phones
 

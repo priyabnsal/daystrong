@@ -8,6 +8,8 @@ import { useAppStorage, useLocalDate, useOnline, useRestTimer } from './hooks'
 import type { RestTimer } from './hooks'
 import { SessionNotes, WorkoutMode } from './WorkoutMode'
 import { ProgressInsights } from './ProgressInsights'
+import { WeightTracker } from './WeightTracker'
+import { CalendarSwap } from './CalendarSwap'
 import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
 import type { Video, Workout } from './program'
 import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
@@ -33,7 +35,9 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
   const isToday = day.date === today
   const before = dayDifference(today, state.startDate) > 0
   const finished = dayDifference(state.startDate, today) > 83
-  const weekDays = schedule(state.startDate).filter((entry) => entry.training_week === day.training_week)
+  const weekDays = schedule(state.startDate, state.calendar?.[state.startDate]).filter((entry) => entry.training_week === day.training_week)
+  const originalDate = addDays(state.startDate, day.day - 1)
+  const moved = originalDate !== day.date
   const completedThisWeek = weekDays.filter((entry) => !entry.optional && entry.ids.length && workoutStatus(state.sessions[sessionKey(state.startDate, entry.day)]) === 'complete').length
   const mainVideo = videoById.get(day.ids.find((id) => id !== 'c0VxUFHdYzs') ?? '')
   function recordStatus(next: WorkoutStatus, recordedAt: string) {
@@ -44,12 +48,13 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
   }
   return <>
     <div className="page-heading"><div><p className="eyebrow">{isToday ? formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' }) : before ? 'Your programme starts soon' : finished ? 'Your 84 days, ready to revisit' : 'Workout preview'}</p><h1>{isToday ? 'Make time for you.' : before ? 'Your next chapter.' : shortSession(day)}</h1><p className="subtitle">{isToday ? 'A little stronger. One session at a time.' : before ? `Starts ${formatDate(state.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. No catching up needed.` : 'Browse freely. Your plan stays in calendar order.'}</p></div><div className="heading-stamp"><Sparkles size={25} /><span>YOUR<br />OWN PACE</span></div></div>
+    <WeightTracker state={state} commit={commit} today={today} />
     <section className={`hero-card ${colorFor(day)}`}>
-      <div className="hero-top"><span className="hero-tag"><span className="live-dot" /> {day.optional ? 'OPTIONAL SESSION' : rest ? 'RECOVERY COUNTS TOO' : isToday ? "TODAY'S FOCUS" : 'PLANNED SESSION'}</span><span className="hero-day">DAY {String(day.day).padStart(2, '0')} / 84</span></div>
-      <div className="hero-body"><div><p className="hero-week">Week {day.training_week} &middot; {day.phase}</p><h2>{shortSession(day)}</h2><p>{rest ? 'Let recovery do its work. No make-up workouts, core requirement or step quota today.' : day.weekday === 'Monday' ? 'Strong legs, grounded core. Upper-body work stays light for tomorrow.' : day.weekday === 'Wednesday' ? 'Build your foundation. Controlled hinges, squats and glute work.' : day.weekday === 'Tuesday' ? 'Build strength through your back, shoulders, chest and arms.' : day.weekday === 'Thursday' ? 'Create space to move. Gentle mobility, steady breath and core control.' : day.optional ? 'A gentle invitation, never another obligation. Rest is equally valid.' : 'Find a comfortable rhythm. Low impact, no weights, no punishment.'}</p><div className="hero-metrics">{!rest && <><span><Clock3 size={16} /> {day.minutes.replace(' (optional)', '')} min</span><span><Target size={16} /> RPE {day.rpe}</span></>}<span><CalendarDays size={16} /> {formatDate(day.date)}</span></div></div><div className="hero-symbol" aria-hidden="true">{rest ? <Leaf /> : day.weekday === 'Thursday' || day.optional ? <Heart /> : day.weekday === 'Friday' ? <Activity /> : <Dumbbell />}</div></div>
+      <div className="hero-top"><span className="hero-tag"><span className="live-dot" /> {day.optional ? 'OPTIONAL SESSION' : rest ? 'RECOVERY COUNTS TOO' : isToday ? "TODAY'S FOCUS" : 'PLANNED SESSION'}</span><span className="hero-day">{moved ? 'SESSION' : 'DAY'} {String(day.day).padStart(2, '0')} / 84</span></div>
+      <div className="hero-body"><div><p className="hero-week">Training week {day.training_week} &middot; {day.phase}{moved && <> &middot; moved from {formatDate(originalDate)}</>}</p><h2>{shortSession(day)}</h2><p>{rest ? 'Let recovery do its work. No make-up workouts, core requirement or step quota today.' : day.weekday === 'Monday' ? 'Strong legs, grounded core. This session keeps upper-body work light; preserve recovery around your upper-body day.' : day.weekday === 'Wednesday' ? 'Build your foundation. Controlled hinges, squats and glute work.' : day.weekday === 'Tuesday' ? 'Build strength through your back, shoulders, chest and arms.' : day.weekday === 'Thursday' ? 'Create space to move. Gentle mobility, steady breath and core control.' : day.optional ? 'A gentle invitation, never another obligation. Rest is equally valid.' : 'Find a comfortable rhythm. Low impact, no weights, no punishment.'}</p><div className="hero-metrics">{!rest && <><span><Clock3 size={16} /> {day.minutes.replace(' (optional)', '')} min</span><span><Target size={16} /> RPE {day.rpe}</span></>}<span><CalendarDays size={16} /> {formatDate(day.date)}</span></div></div><div className="hero-symbol" aria-hidden="true">{rest ? <Leaf /> : day.weekday === 'Thursday' || day.optional ? <Heart /> : day.weekday === 'Friday' ? <Activity /> : <Dumbbell />}</div></div>
       <div className="hero-bottom"><span>{done ? <><CheckCircle2 size={17} /> Session completed</> : rest ? <><Leaf size={17} /> No workout required</> : <><CircleDashed size={17} /> {completedThisWeek} of 5 required sessions this week</>}</span>{mainVideo && <button className="button lime" onClick={() => play(mainVideo)}><span>Start session</span><ArrowUpRight size={18} /></button>}</div>
     </section>
-    <div className="day-navigation"><button className="icon-button" disabled={!previous} onClick={previous} aria-label="Previous workout day"><ChevronLeft size={20} /></button><span><strong>{day.weekday}</strong><small>{formatDate(day.date, { day: 'numeric', month: 'long' })}</small></span><button className="text-button" onClick={goToday}>Today</button><button className="icon-button" disabled={!next} onClick={next} aria-label="Next workout day"><ChevronRight size={20} /></button></div>
+    <div className="day-navigation"><button className="icon-button" disabled={!previous} onClick={previous} aria-label="Previous workout day"><ChevronLeft size={20} /></button><span><strong>{formatDate(day.date, { weekday: 'long' })}</strong><small>{formatDate(day.date, { day: 'numeric', month: 'long' })}</small></span><button className="text-button" onClick={goToday}>Today</button><button className="icon-button" disabled={!next} onClick={next} aria-label="Next workout day"><ChevronRight size={20} /></button></div>
     {!rest && <WorkoutMode day={day} exercises={exercises} mainVideo={mainVideo} state={state} commit={commit} play={play} timer={timer} />}
     <div className="content-columns"><div>
       <div className="section-heading"><h2>{rest ? 'Permission to pause' : 'Your session, in order'}</h2><span className="muted small">{rest ? 'Rest day' : `${day.ids.length} video${day.ids.length > 1 ? 's' : ''}`}</span></div>
@@ -73,24 +78,26 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
   </>
 }
 
-function Plan({ days, state, choose, today }: { days: Workout[]; state: AppState; choose: (index: number) => void; today: string }) {
+function Plan({ days, state, choose, today, commit }: { days: Workout[]; state: AppState; choose: (index: number) => void; today: string; commit: Commit }) {
   const [week, setWeek] = useState(days[todayIndex(state.startDate, today)].training_week)
   const selected = days.filter((day) => day.training_week === week)
   return <>
     <div className="page-heading"><div><p className="eyebrow">YOUR 12-WEEK ROADMAP</p><h1>Consistency, by design.</h1><p className="subtitle">Three phases. Clear recovery. No morning guesswork.</p></div><CalendarDays className="page-icon" /></div>
+    <CalendarSwap days={days} state={state} commit={commit} today={today} />
     <div className="phase-strip">{['Foundation', 'Progressive overload', 'Strength & definition'].map((name, index) => <button key={name} onClick={() => setWeek(index * 4 + 1)} className={Math.floor((week - 1) / 4) === index ? 'active' : ''}><small>WEEKS {index * 4 + 1}-{index * 4 + 4}</small><strong>{name}</strong></button>)}</div>
     <div className="week-tabs" aria-label="Training week">{Array.from({ length: 12 }, (_, i) => <button key={i} className={week === i + 1 ? 'active' : ''} aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>{i + 1}</button>)}</div>
-    <div className="section-heading"><h2>Week {week} <span className="muted">/ {selected[0].weekly_focus}</span></h2><span className="small muted">{formatDate(selected[0].date)} - {formatDate(selected[6].date)}</span></div>
+    <div className="section-heading"><h2>Training week {week} <span className="muted">/ {selected[0].weekly_focus}</span></h2><span className="small muted">{formatDate(selected[0].date)} - {formatDate(selected[6].date)}</span></div>
     <div className="plan-list">{selected.map((day) => {
       const status = workoutStatus(state.sessions[sessionKey(state.startDate, day.day)])
       const done = status === 'complete'
-      return <button className={`plan-day ${day.date === today ? 'is-today' : ''}`} key={day.day} onClick={() => choose(day.day - 1)}>
-        <span className="date-block"><small>{day.weekday.slice(0, 3).toUpperCase()}</small><strong>{formatDate(day.date, { day: 'numeric' })}</strong></span>
+      const moved = day.date !== addDays(state.startDate, day.day - 1)
+      return <button className={`plan-day ${day.date === today ? 'is-today' : ''}`} key={day.day} data-session={day.day} onClick={() => choose(days.indexOf(day))}>
+        <span className="date-block"><small>{formatDate(day.date, { weekday: 'short' }).toUpperCase()}</small><strong>{formatDate(day.date, { day: 'numeric' })}</strong></span>
         <span className={`day-type ${status ?? colorFor(day)}`}>{done ? <Check size={21} /> : status === 'rest' ? <Leaf size={21} /> : status === 'not-done' ? <CircleDashed size={21} /> : day.ids.length ? day.weekday === 'Friday' ? <Activity size={21} /> : day.weekday === 'Thursday' || day.optional ? <Leaf size={21} /> : <Dumbbell size={21} /> : <Heart size={21} />}</span>
-        <span className="plan-info"><span className="eyebrow">DAY {day.day}{day.date === today ? ' / TODAY' : ''}</span><strong>{shortSession(day)}</strong><small>{day.ids.length ? `${day.minutes} min` : 'Complete rest'}{day.optional ? ' - not compulsory' : ''}{status ? ` / ${statusLabel(status)}` : ''}</small></span><ChevronRight size={18} />
+        <span className="plan-info"><span className="eyebrow">{moved ? 'SESSION' : 'DAY'} {day.day}{day.date === today ? ' / TODAY' : ''}</span><strong>{shortSession(day)}</strong><small>{day.ids.length ? `${day.minutes} min` : 'Complete rest'}{day.optional ? ' - not compulsory' : ''}{status ? ` / ${statusLabel(status)}` : ''}{moved ? ` / moved from ${formatDate(addDays(state.startDate, day.day - 1))}` : ''}</small></span><ChevronRight size={18} />
       </button>
     })}</div>
-    <div className="panel quiet-note"><ShieldCheck /><p>Monday's upper work is light; Tuesday is the hard upper day. Saturday is optional, Sunday is off. Missed a day? Resume the calendar without doubling up.</p></div>
+    <div className="panel quiet-note"><ShieldCheck /><p>{state.calendar?.[state.startDate] ? 'Custom dates are active. Session prescriptions and training-week groups stay attached to their original workouts. Preserve recovery between hard sessions; do not double up to catch up.' : "Monday's upper work is light; Tuesday is the hard upper day. Saturday is optional, Sunday is off. Missed a day? Resume the calendar without doubling up."}</p></div>
   </>
 }
 
@@ -108,28 +115,25 @@ function VideoLibrary({ play }: { play: (video: Video) => void }) {
   </>
 }
 
-function Progress({ state, days, today }: { state: AppState; days: Workout[]; today: string }) {
+function Progress({ state, days, today, commit }: { state: AppState; days: Workout[]; today: string; commit: Commit }) {
   const required = days.filter((day) => !day.optional && day.ids.length)
   const completed = required.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'complete').length
   const restCount = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'rest').length
   const missedCount = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'not-done').length
   const dates = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
   const average = weightAverage(state.daily, dates)
-  const measured = Object.entries(state.daily).filter((entry): entry is [string, { weight: number }] => entry[1].weight !== undefined).sort(([a], [b]) => a.localeCompare(b)).slice(-30)
-  const low = measured.length ? Math.min(...measured.map(([, log]) => log.weight)) : 0
-  const high = measured.length ? Math.max(...measured.map(([, log]) => log.weight)) : 0
-  const points = measured.map(([, log], index) => `${20 + index * 560 / Math.max(1, measured.length - 1)},${140 - ((log.weight - low) / (high - low || 1)) * 100}`).join(' ')
   const records = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) || Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length || state.sessions[sessionKey(state.startDate, day.day)]?.notes)
   return <>
     <div className="page-heading"><div><p className="eyebrow">YOUR PACE. YOUR PROGRESS.</p><h1>Stronger than a number.</h1><p className="subtitle">Notice performance, consistency, energy and recovery.</p></div><TrendingUp className="page-icon" /></div>
     <div className="stats-grid"><div className="stat-card"><CheckCircle2 /><span>Required sessions</span><strong>{completed}<small> / 60</small></strong><div className="mini-track"><i style={{ width: `${completed / 60 * 100}%` }} /></div></div><div className="stat-card"><Activity /><span>7-day weight average</span><strong>{average === null ? '--' : average.toFixed(1)}<small> kg</small></strong><small>{dates.filter((date) => state.daily[date]?.weight !== undefined).length} recorded days; blanks excluded</small></div><div className="stat-card"><Dumbbell /><span>Sessions with set logs</span><strong>{records.filter((day) => Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length > 0).length}</strong><small>Technique and effort count too.</small></div></div>
     <div className="tracker-summary"><span><i className="legend-dot complete" /> {completed} required complete</span><span><i className="legend-dot rest" /> {restCount} rest recorded</span><span><i className="legend-dot not-done" /> {missedCount} not done</span></div>
+    <WeightTracker state={state} commit={commit} today={today} graph />
     <ProgressInsights key={state.startDate} state={state} days={days} today={today} />
-    <div className="content-columns"><div><section className="panel"><div className="section-heading"><h2>Weight, in context.</h2><span className="small muted">Last 30 entries</span></div>{measured.length ? <><svg className="weight-chart" viewBox="0 0 600 170" role="img" aria-label="Recorded weight trend; exact values listed below"><path d="M20 140H580" stroke="#dce4db" /><polyline points={points} fill="none" stroke="#39775c" strokeWidth="3" strokeLinejoin="round" />{measured.map(([, log], index) => <circle key={index} cx={20 + index * 560 / Math.max(1, measured.length - 1)} cy={140 - ((log.weight - low) / (high - low || 1)) * 100} r="4" fill="#39775c" />)}</svg><div className="chart-labels"><span>{formatDate(measured[0][0])}</span><span>{formatDate(measured[measured.length - 1][0])}</span></div><details className="info-details"><summary>Exact weight entries</summary>{measured.map(([date, log]) => <p key={date} className="record-line"><span>{formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><strong>{log.weight} kg</strong></p>)}</details></> : <div className="empty-chart"><TrendingUp size={32} /><p>Your check-ins will appear here.<br />Weight tracking is optional.</p></div>}<p className="fine-print">Fluid and menstrual-cycle changes affect short-term weight. Recomposition can happen without a falling scale.</p></section>
+    <div className="content-columns"><div>
       <section className="panel"><h2>Twelve weeks of showing up.</h2><div className="progress-weeks">{Array.from({ length: 12 }, (_, index) => {
         const block = required.filter((day) => day.training_week === index + 1)
         const count = block.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'complete').length
-        return <div key={index}><span>W{index + 1}</span><div className="week-dots" aria-label={`Week ${index + 1}: ${count} of 5 completed`}>{block.map((day) => <i key={day.day} title={`${day.weekday}: ${statusLabel(workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]))}`} className={workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) ?? ''} />)}</div><small>{count}/5</small></div>
+        return <div key={index}><span>W{index + 1}</span><div className="week-dots" aria-label={`Week ${index + 1}: ${count} of 5 completed`}>{block.map((day) => <i key={day.day} title={`${formatDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}: ${statusLabel(workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]))}`} className={workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) ?? ''} />)}</div><small>{count}/5</small></div>
       })}</div></section>
       <section className="panel"><h2>Your training journal</h2>{records.length ? <div className="journal-list">{[...records].reverse().map((day) => {
         const entry = state.sessions[sessionKey(state.startDate, day.day)]
@@ -146,7 +150,7 @@ function App() {
   const today = useLocalDate()
   const online = useOnline()
   const timer = useRestTimer()
-  const days = schedule(state.startDate)
+  const days = schedule(state.startDate, state.calendar?.[state.startDate])
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
   const [video, setVideo] = useState<Video | null>(null)
@@ -200,9 +204,9 @@ function App() {
       {offlineReady && <div className="status-banner good"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
       {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
       {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} />}
-      {tab === 'Plan' && <Plan key={state.startDate} days={days} state={state} choose={chooseDay} today={today} />}
+      {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} />}
       {tab === 'Library' && <VideoLibrary play={setVideo} />}
-      {tab === 'Progress' && <Progress state={state} days={days} today={today} />}
+      {tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
       <footer className="page-footer"><span><Leaf size={15} /> Progress, not punishment.</span><span>Local data. Real rest. Your own pace.</span></footer>
     </main>
     <nav className="mobile-nav" aria-label="Mobile navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon size={21} /><span>{name}</span></button>)}</nav>

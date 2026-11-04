@@ -32,15 +32,23 @@ export function formatDate(value: string, options: Intl.DateTimeFormatOptions = 
   return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))
 }
 
-export function schedule(start: string): Workout[] {
+export function isCalendarOrder(order: number[]): boolean {
+  return order.length === 84 && new Set(order).size === 84 && order.every((day) => Number.isInteger(day) && day >= 1 && day <= 84)
+}
+
+export function schedule(start: string, order?: number[]): Workout[] {
   if (!isISODate(start)) throw new Error('Choose a valid start date.')
+  if (order && !isCalendarOrder(order)) throw new Error('Calendar must contain each of the 84 sessions exactly once.')
   return Array.from({ length: 84 }, (_, index) => {
     const date = addDays(start, index)
-    const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
-    const week = Math.floor(index / 7) + 1
+    const original = order ? order[index] - 1 : index
+    const originalDate = addDays(start, original)
+    // The template weekday controls prescriptions; moving dates must not change the workout.
+    const weekday = new Date(`${originalDate}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+    const week = Math.floor(original / 7) + 1
     const template = source.days.find((day) => day.training_week === week && day.weekday === weekday)
     if (!template) throw new Error(`Missing workout for week ${week}, ${weekday}.`)
-    return { ...template, day: index + 1, date }
+    return { ...template, day: original + 1, date }
   })
 }
 
