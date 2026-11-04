@@ -1,0 +1,106 @@
+import { z } from 'zod'
+import { DEFAULT_START, isISODate } from './program'
+
+export const STORAGE_KEY = 'daystrong.state.v1'
+export const BACKUP_LIMIT = 5 * 1024 * 1024
+const dateSchema = z.string().refine(isISODate, 'Invalid calendar date')
+const sessionKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}\/(?:[1-9]|[1-7]\d|8[0-4])$/).refine((value) => isISODate(value.slice(0, 10)))
+const setKey = z.string().regex(/^[a-z]+-[1-9][LR]?$/)
+export const setEntrySchema = z.object({
+  kg: z.number().finite().min(0).max(1000).optional(),
+  reps: z.number().int().min(0).max(1000).optional(),
+  seconds: z.number().finite().min(0).max(3600).optional(),
+  rpe: z.number().finite().min(0).max(10).optional(),
+}).strict()
+export const dailySchema = z.object({
+  weight: z.number().finite().min(1).max(500).optional(),
+  steps: z.number().int().min(0).max(200000).optional(),
+  protein: z.number().finite().min(0).max(500).optional(),
+  sleep: z.number().finite().min(0).max(24).optional(),
+  energy: z.number().int().min(1).max(5).optional(),
+  waist: z.number().finite().min(1).max(150).optional(),
+  hips: z.number().finite().min(1).max(150).optional(),
+  photoTaken: z.boolean().optional(),
+  notes: z.string().max(2000).optional(),
+}).strict()
+const sessionSchema = z.object({
+  status: z.enum(['complete', 'rest', 'not-done']).optional(),
+  completedAt: z.iso.datetime().optional(),
+  sets: z.record(setKey, setEntrySchema).refine((value) => Object.keys(value).length <= 200),
+}).strict()
+export const stateSchema = z.object({
+  schemaVersion: z.literal(1),
+  startDate: dateSchema,
+  sessions: z.record(sessionKeySchema, sessionSchema).refine((value) => Object.keys(value).length <= 5000),
+  daily: z.record(dateSchema, dailySchema).refine((value) => Object.keys(value).length <= 10000),
+}).strict()
+
+export type AppState = z.infer<typeof stateSchema>
+export type DailyLog = z.infer<typeof dailySchema>
+export type SetEntry = z.infer<typeof setEntrySchema>
+export type WorkoutStatus = 'complete' | 'rest' | 'not-done'
+
+export function workoutStatus(session: AppState['sessions'][string] | undefined): WorkoutStatus | undefined {
+  return session?.status ?? (session?.completedAt ? 'complete' : undefined)
+}
+
+export function statusLabel(status: WorkoutStatus | undefined): string {
+  return status === 'complete' ? 'Complete' : status === 'rest' ? 'Rest day' : status === 'not-done' ? 'Not done' : 'Not recorded'
+}
+
+export function initialState(): AppState {
+  return { schemaVersion: 1, startDate: DEFAULT_START, sessions: {}, daily: {} }
+}
+
+export function loadState(storage: Pick<Storage, 'getItem'>): { state: AppState; error: string; raw: string | null } {
+  let raw: string | null = null
+  try {
+    raw = storage.getItem(STORAGE_KEY)
+    if (raw === null) return { state: initialState(), error: '', raw }
+    if (raw.length > BACKUP_LIMIT) throw new Error('Stored data is too large.')
+    const result = stateSchema.safeParse(JSON.parse(raw))
+    if (!result.success) throw new Error('The saved data format is invalid or from an unsupported version.')
+    return { state: result.data, error: '', raw }
+  } catch (error) {
+    return {
+      state: initialState(),
+      error: `Saved progress could not be loaded. Nothing was overwritten. Export the recovery file, then import a valid backup or reset this app. ${error instanceof Error ? error.message : 'Storage access failed.'}`,
+      raw,
+    }
+  }
+}
+
+export function parseBackup(text: string): AppState {
+  if (text.length > BACKUP_LIMIT) throw new Error('Backup exceeds the 5 MB limit.')
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new Error('This file is not valid JSON. Your existing data was not changed.')
+  }
+  const result = z.object({
+    app: z.literal('DayStrong'),
+    exportedAt: z.iso.datetime(),
+    state: stateSchema,
+  }).strict().safeParse(data)
+  if (!result.success) throw new Error('Not a valid DayStrong v1 backup. Your existing data was not changed.')
+  return result.data.state
+}
+
+export function createBackup(state: AppState): string {
+  return JSON.stringify({ app: 'DayStrong', exportedAt: new Date().toISOString(), state: stateSchema.parse(state) }, null, 2)
+}
+
+export function downloadText(text: string, name: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const element = document.createElement('a')
+  element.href = url
+  element.download = name
+  element.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function weightAverage(daily: AppState['daily'], dates: string[]): number | null {
+  const weights = dates.flatMap((date) => daily[date]?.weight === undefined ? [] : [daily[date].weight])
+  return weights.length ? weights.reduce((sum, weight) => sum + weight, 0) / weights.length : null
+}

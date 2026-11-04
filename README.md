@@ -1,0 +1,154 @@
+# DayStrong
+
+Personal React/TypeScript progressive web app for the verified 84-day strength,
+glutes, mobility and conditioning programme. This is a PWA, not a React Native
+APK or signed iOS application. No app-store publishing is required.
+
+## Run locally
+
+Requires Node.js 22.12+.
+
+```powershell
+Set-Location C:\Users\priybansal\workout-companion
+npm ci
+npm run build
+npm run preview
+```
+
+Open `http://127.0.0.1:4173`. Development with hot reload: `npm run dev`.
+If npm 10 encounters its peer-resolution `edgesOut` error, use a temporary newer
+resolver without changing your global installation:
+
+```powershell
+npm exec --yes --package=npm@11 -- npm ci
+```
+
+## Features
+
+- Device-local Today view and a reschedulable 84-day calendar.
+- Weekday split preserved when the start date changes; planned deloads retained.
+- Forty verified individual videos, in-session playback order and a searchable library.
+- Explicit **Complete**, **Rest day**, and **Not done** outcomes for each day.
+- Rest/missed outcomes are not counted as completed required workouts.
+- Prescribed exercise cards with per-set/per-side load, reps/time and RPE logs.
+- Optional daily weight, seven-day weight average, protein, steps, sleep, energy,
+  waist/hip measurements and a photo-taken checkbox. Images are not uploaded.
+- Local-only storage, validated JSON export/import and corrupt-data protection.
+- Offline app shell, calendar and logs after an initial online visit.
+- Android home-screen installation and iPhone Safari Add to Home Screen support.
+
+## Playback and privacy
+
+Videos require internet. The privacy-enhanced YouTube iframe is loaded only
+after pressing **Load video**; **Open in YouTube** is always available as a
+fallback for unavailable embedding/fullscreen or network restrictions.
+The app does not download videos, bypass restrictions, store YouTube OAuth
+credentials, or send fitness logs to YouTube.
+
+Progress is stored under `daystrong.state.v1` in this browser's localStorage.
+It is **not encrypted** and does not sync across devices. Anyone with access to
+the browser profile may access it. Export before clearing browser/site data,
+switching devices, changing browsers, or moving to a different hosting origin.
+Backups contain personal fitness logs and should be kept private.
+
+Changing the start date creates a different workout-log namespace; old logs
+remain in backups and reappear if that original start date is restored.
+Daily check-ins always remain tied to their actual calendar date.
+
+## Install on phones
+
+The local preview address refers to the current computer, not a phone.
+Phone installation requires the published **HTTPS** address. LAN HTTP does not
+provide normal PWA installation/service-worker support.
+
+- iPhone: open the eventual HTTPS address in Safari, use Share/More, then
+  **Add to Home Screen**; enable **Open as Web App** when offered.
+- Android: open it in Chrome and choose **Install app** / **Add to Home screen**.
+- Hosting does not automatically make progress sync; data stays device-local.
+- The deployable static site is the generated `dist` directory.
+- A public static host exposes the programme/app bundle, not local tracker
+  data. Restrict host access separately if the app itself must be private.
+
+## Azure publishing
+
+App URL: https://blue-island-074405400.3.azurestaticapps.net/
+
+Private repository: https://github.com/priyabnsal/daystrong
+
+Deployment history: https://github.com/priyabnsal/daystrong/actions
+
+Azure resource: https://portal.azure.com/#resource/subscriptions/4a63767e-131b-42cf-84e8-011d1f4418bc/resourceGroups/rg-daystrong/providers/Microsoft.Web/staticSites/daystrong/overview
+
+The target is Azure Static Web Apps **Free**, resource `daystrong` in resource
+group `rg-daystrong`, using the personal Visual Studio Enterprise subscription.
+Only the static app is hosted: no paid App Service, database or API is needed.
+The Free plan has quotas and no production SLA; do not upgrade the SKU or add
+paid resources without reviewing costs. Private-repository GitHub Actions also
+uses your GitHub plan's included runner minutes; review GitHub billing before
+enabling paid overages.
+
+The private GitHub repository contains the app source. Its privacy does not
+make the deployed website private. `.github\workflows\azure-static-web-apps.yml`
+checks tests/lint/build and publishes pushes to `main`. Pull requests targeting
+`main` run those checks without deploying. Deployment uses the repository
+Actions secret `AZURE_STATIC_WEB_APPS_API_TOKEN`, never a committed token.
+
+### First publication
+
+1. In [Azure Portal](https://portal.azure.com), select the personal Visual Studio
+   Enterprise subscription, not a corporate default subscription.
+2. Create resource group `rg-daystrong` and Static Web App `daystrong`, choosing
+   **Free**, **East Asia**, and source **Other**. The workflow in this repository
+   handles GitHub publishing; a second portal-generated workflow is unnecessary.
+3. In the Static Web App overview, use **Manage deployment token**. Add that
+   value to GitHub repository **Settings > Secrets and variables > Actions**
+   as `AZURE_STATIC_WEB_APPS_API_TOKEN`. Never paste it into source files,
+   issues, or chat. CLI setup can transfer it directly without displaying it.
+4. Push this app to the private repository's `main` branch. In its **Actions**
+   tab, wait for **Publish DayStrong** to succeed.
+5. In Azure **Static Web App > Overview**, open the generated HTTPS URL.
+   Export any local-preview progress and import that JSON backup on the
+   published origin before switching permanently.
+6. Open that HTTPS URL on each phone and use the home-screen instructions above.
+   Export/import to move logs between browsers or devices; hosting adds no sync.
+
+### Publish updates
+
+Use the project's `feature/* -> develop -> main` workflow. Merging into `main`
+publishes automatically. Alternatively, GitHub **Actions > Publish DayStrong >
+Run workflow** republishes the selected `main` revision.
+
+Azure **Overview** provides the public URL and SKU. GitHub **Actions** provides
+build/deployment logs. To rotate a deployment credential, reset the token in
+Azure and replace the GitHub Actions secret, then rerun the workflow.
+Keep tokens out of terminal transcripts and backups.
+
+## Checks
+
+```powershell
+npm test
+npm run lint
+npm run build
+# Start npm run preview in another terminal first.
+npx playwright install webkit
+npm run test:e2e
+```
+
+Browser scenarios use installed Microsoft Edge for desktop/Android-sized
+viewports and Playwright WebKit for a 440 x 956 iPhone Pro Max-sized viewport.
+Emulation is not a substitute for testing on the physical phone. Automated
+playback tests stub the external player; live YouTube playback still depends on
+network access and the video's current embedding permissions.
+
+`npm audit --omit=dev` checks shipped dependencies. The PWA build-tool dependency
+tree currently has upstream low/moderate advisories without a compatible
+automatic fix; review updates before deployment rather than using
+`npm audit fix --force` to install an incompatible toolchain.
+
+## Programme sources
+
+`src\data\program.json` contains the verified video catalogue and original
+calendar. `src\program.ts` implements device-local scheduling and coaching
+overlays. Do not copy trainer weights or interpret all original video intervals
+as extra working sets: the exercise-card quotas and recovery limits take priority.
+Metadata verification is not a frame-by-frame technique or medical assessment.

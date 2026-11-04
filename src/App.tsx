@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock3, Dumbbell, Flame, Heart, House, Info, Leaf, Library, LockKeyhole, MoreHorizontal, RotateCcw, Search, Settings2, ShieldCheck, Sparkles, Target, TrendingUp, Upload, WifiOff, Zap } from 'lucide-react'
+import { useRegisterSW } from 'virtual:pwa-register/react'
+import { DailyForm, ExerciseLog, Modal, VideoCard, VideoPlayer } from './components'
+import type { Commit } from './components'
+import { useAppStorage, useLocalDate, useOnline } from './hooks'
+import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
+import type { Video, Workout } from './program'
+import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
+import type { AppState, WorkoutStatus } from './storage'
+import './App.css'
+
+type Tab = 'Today' | 'Plan' | 'Library' | 'Progress'
+interface InstallEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+function isInstallEvent(event: Event): event is InstallEvent {
+  return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event
+}
+
+function Today({ day, state, commit, play, today, previous, next, goToday }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void }) {
+  const key = sessionKey(state.startDate, day.day)
+  const session = state.sessions[key] ?? { sets: {} }
+  const status = workoutStatus(session)
+  const done = status === 'complete'
+  const exercises = strengthCard(day)
+  const rest = day.ids.length === 0
+  const isToday = day.date === today
+  const before = dayDifference(today, state.startDate) > 0
+  const finished = dayDifference(state.startDate, today) > 83
+  const weekDays = schedule(state.startDate).filter((entry) => entry.training_week === day.training_week)
+  const completedThisWeek = weekDays.filter((entry) => !entry.optional && entry.ids.length && workoutStatus(state.sessions[sessionKey(state.startDate, entry.day)]) === 'complete').length
+  const mainVideo = videoById.get(day.ids.find((id) => id !== 'c0VxUFHdYzs') ?? '')
+  function recordStatus(next: WorkoutStatus, recordedAt: string) {
+    const updated = { ...session, status: next }
+    if (next === 'complete') updated.completedAt = recordedAt
+    else delete updated.completedAt
+    commit({ ...state, sessions: { ...state.sessions, [key]: updated } })
+  }
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">{isToday ? formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' }) : before ? 'Your programme starts soon' : finished ? 'Your 84 days, ready to revisit' : 'Workout preview'}</p><h1>{isToday ? 'Make time for you.' : before ? 'Your next chapter.' : shortSession(day)}</h1><p className="subtitle">{isToday ? 'A little stronger. One session at a time.' : before ? `Starts ${formatDate(state.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. No catching up needed.` : 'Browse freely. Your plan stays in calendar order.'}</p></div><div className="heading-stamp"><Sparkles size={25} /><span>YOUR<br />OWN PACE</span></div></div>
+    <section className={`hero-card ${colorFor(day)}`}>
+      <div className="hero-top"><span className="hero-tag"><span className="live-dot" /> {day.optional ? 'OPTIONAL SESSION' : rest ? 'RECOVERY COUNTS TOO' : isToday ? "TODAY'S FOCUS" : 'PLANNED SESSION'}</span><span className="hero-day">DAY {String(day.day).padStart(2, '0')} / 84</span></div>
+      <div className="hero-body"><div><p className="hero-week">Week {day.training_week} &middot; {day.phase}</p><h2>{shortSession(day)}</h2><p>{rest ? 'Let recovery do its work. No make-up workouts, core requirement or step quota today.' : day.weekday === 'Monday' ? 'Strong legs, grounded core. Upper-body work stays light for tomorrow.' : day.weekday === 'Wednesday' ? 'Build your foundation. Controlled hinges, squats and glute work.' : day.weekday === 'Tuesday' ? 'Build strength through your back, shoulders, chest and arms.' : day.weekday === 'Thursday' ? 'Create space to move. Gentle mobility, steady breath and core control.' : day.optional ? 'A gentle invitation, never another obligation. Rest is equally valid.' : 'Find a comfortable rhythm. Low impact, no weights, no punishment.'}</p><div className="hero-metrics">{!rest && <><span><Clock3 size={16} /> {day.minutes.replace(' (optional)', '')} min</span><span><Target size={16} /> RPE {day.rpe}</span></>}<span><CalendarDays size={16} /> {formatDate(day.date)}</span></div></div><div className="hero-symbol" aria-hidden="true">{rest ? <Leaf /> : day.weekday === 'Thursday' || day.optional ? <Heart /> : day.weekday === 'Friday' ? <Activity /> : <Dumbbell />}</div></div>
+      <div className="hero-bottom"><span>{done ? <><CheckCircle2 size={17} /> Session completed</> : rest ? <><Leaf size={17} /> No workout required</> : <><CircleDashed size={17} /> {completedThisWeek} of 5 required sessions this week</>}</span>{mainVideo && <button className="button lime" onClick={() => play(mainVideo)}><span>Start session</span><ArrowUpRight size={18} /></button>}</div>
+    </section>
+    <div className="day-navigation"><button className="icon-button" disabled={!previous} onClick={previous} aria-label="Previous workout day"><ChevronLeft size={20} /></button><span><strong>{day.weekday}</strong><small>{formatDate(day.date, { day: 'numeric', month: 'long' })}</small></span><button className="text-button" onClick={goToday}>Today</button><button className="icon-button" disabled={!next} onClick={next} aria-label="Next workout day"><ChevronRight size={20} /></button></div>
+    <div className="content-columns"><div>
+      <div className="section-heading"><h2>{rest ? 'Permission to pause' : 'Your session, in order'}</h2><span className="muted small">{rest ? 'Rest day' : `${day.ids.length} video${day.ids.length > 1 ? 's' : ''}`}</span></div>
+      {rest ? <div className="panel rest-panel"><Leaf size={32} /><h3>Rest is part of the programme.</h3><p>Eat normally, hydrate and get some sleep. You do not need to earn your rest day.</p></div> : <div className="video-stack">{day.ids.map((id, index) => {
+        const video = videoById.get(id)
+        return video ? <VideoCard key={id} video={video} index={index} play={() => play(video)} /> : <p role="alert" key={id}>A programme video is missing: {id}</p>
+      })}</div>}
+      <div className="panel session-notes"><div className="section-heading"><h3><Info size={17} /> Your coaching notes</h3></div><p>{day.notes}</p>{exercises.length > 0 && <p className="callout"><strong>Your card takes priority.</strong> Video sets count toward the targets below, not in addition. Pause for rest, skip surplus rounds and fill missing patterns. Stop by 60 minutes.</p>}</div>
+      {exercises.length > 0 && <section className="strength-section"><div className="section-heading"><h2>Lift with intention.</h2><span className="small muted">Tap an exercise to log</span></div><p className="section-intro">Track actual weights, reps and effort. RPE 7 = about 3 clean reps left; RPE 8 = about 2.</p>{exercises.map((exercise) => <ExerciseLog key={`${key}-${exercise.id}`} day={day} exercise={exercise} state={state} commit={commit} />)}</section>}
+      <section className="panel workout-tracker" aria-label="Workout tracker">
+        <div className="section-heading"><h2>How did today go?</h2><span className={`status-tag ${status ?? ''}`} role="status">{statusLabel(status)}</span></div>
+        <p>Record this day's outcome. Rest and missed days stay visible without changing your schedule.</p>
+        <div className="status-choices">{([{ value: 'complete', label: 'Complete', icon: CheckCircle2 }, { value: 'rest', label: 'Rest day', icon: Leaf }, { value: 'not-done', label: 'Not done', icon: CircleDashed }] as const).map(({ value, label, icon: Icon }) => <button key={value} className={status === value ? `selected ${value}` : ''} onClick={() => recordStatus(value, new Date().toISOString())} aria-pressed={status === value}><Icon size={20} /><span>{label}</span></button>)}</div>
+        {status === 'rest' && <p className="fine-print">Rest recorded. It does not count toward completed workout sessions. Resume the next calendar day; no doubling up.</p>}
+      </section>
+    </div><aside>
+      <div className="panel weekly-focus"><span className="eyebrow"><TrendingUp size={14} /> THIS WEEK'S INTENTION</span><h3>{day.weekly_focus}</h3><p>{day.progression}</p>{[4, 8].includes(day.training_week) && <span className="tag recovery">Deload week: less is the plan</span>}<details><summary>How to progress</summary><p>Build from the bottom of the rep range. When every set reaches the top with at least two clean reps left on two comparable exposures, increase the smallest safe load and return to the bottom. Do not increase load when technique deteriorates or pain occurs.</p><p>Monday's light upper sets do not qualify a Tuesday load increase. Tube labels do not equal actual resistance; use only rated, secure anchors.</p></details></div>
+      <div className="panel checkin-card"><div className="section-heading"><h3>Small habits, big picture.</h3><LockKeyhole size={17} /></div><p className="small muted">Private check-in for {formatDate(day.date)}.</p><DailyForm key={`${day.date}-${state.startDate}`} date={day.date} value={state.daily[day.date] ?? {}} save={(value) => commit({ ...state, daily: { ...state.daily, [day.date]: value } })} /></div>
+    </aside></div>
+  </>
+}
+
+function Plan({ days, state, choose, today }: { days: Workout[]; state: AppState; choose: (index: number) => void; today: string }) {
+  const [week, setWeek] = useState(days[todayIndex(state.startDate, today)].training_week)
+  const selected = days.filter((day) => day.training_week === week)
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">YOUR 12-WEEK ROADMAP</p><h1>Consistency, by design.</h1><p className="subtitle">Three phases. Clear recovery. No morning guesswork.</p></div><CalendarDays className="page-icon" /></div>
+    <div className="phase-strip">{['Foundation', 'Progressive overload', 'Strength & definition'].map((name, index) => <button key={name} onClick={() => setWeek(index * 4 + 1)} className={Math.floor((week - 1) / 4) === index ? 'active' : ''}><small>WEEKS {index * 4 + 1}-{index * 4 + 4}</small><strong>{name}</strong></button>)}</div>
+    <div className="week-tabs" aria-label="Training week">{Array.from({ length: 12 }, (_, i) => <button key={i} className={week === i + 1 ? 'active' : ''} aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>{i + 1}</button>)}</div>
+    <div className="section-heading"><h2>Week {week} <span className="muted">/ {selected[0].weekly_focus}</span></h2><span className="small muted">{formatDate(selected[0].date)} - {formatDate(selected[6].date)}</span></div>
+    <div className="plan-list">{selected.map((day) => {
+      const status = workoutStatus(state.sessions[sessionKey(state.startDate, day.day)])
+      const done = status === 'complete'
+      return <button className={`plan-day ${day.date === today ? 'is-today' : ''}`} key={day.day} onClick={() => choose(day.day - 1)}>
+        <span className="date-block"><small>{day.weekday.slice(0, 3).toUpperCase()}</small><strong>{formatDate(day.date, { day: 'numeric' })}</strong></span>
+        <span className={`day-type ${status ?? colorFor(day)}`}>{done ? <Check size={21} /> : status === 'rest' ? <Leaf size={21} /> : status === 'not-done' ? <CircleDashed size={21} /> : day.ids.length ? day.weekday === 'Friday' ? <Activity size={21} /> : day.weekday === 'Thursday' || day.optional ? <Leaf size={21} /> : <Dumbbell size={21} /> : <Heart size={21} />}</span>
+        <span className="plan-info"><span className="eyebrow">DAY {day.day}{day.date === today ? ' / TODAY' : ''}</span><strong>{shortSession(day)}</strong><small>{day.ids.length ? `${day.minutes} min` : 'Complete rest'}{day.optional ? ' - not compulsory' : ''}{status ? ` / ${statusLabel(status)}` : ''}</small></span><ChevronRight size={18} />
+      </button>
+    })}</div>
+    <div className="panel quiet-note"><ShieldCheck /><p>Monday's upper work is light; Tuesday is the hard upper day. Saturday is optional, Sunday is off. Missed a day? Resume the calendar without doubling up.</p></div>
+  </>
+}
+
+function VideoLibrary({ play }: { play: (video: Video) => void }) {
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('All')
+  const matches = videos.filter((video) => (filter === 'All' || category(video) === filter) && `${video.exact_title} ${video.channel} ${video.target}`.toLowerCase().includes(search.toLowerCase()))
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">40 VERIFIED WORKOUTS</p><h1>Find your next move.</h1><p className="subtitle">Play any workout. Keep today's prescription in mind.</p></div><Library className="page-icon" /></div>
+    <label className="search-field"><Search size={20} /><input type="search" aria-label="Search workouts" placeholder="Search workouts, trainers or muscle groups..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    <div className="filter-tabs">{['All', 'Strength', 'Yoga', 'Cardio', 'Core', 'Warm-up'].map((item) => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item}>{item}</button>)}</div>
+    <div className="section-heading"><h2>Your workout library</h2><span className="small muted">{matches.length} videos</span></div>
+    {matches.length ? <div className="library-grid">{matches.map((video) => <VideoCard key={video.video_id} video={video} play={() => play(video)} />)}</div> : <div className="panel empty-state"><Search size={30} /><h3>No matching workouts.</h3><p>Try a trainer, muscle group or a different filter.</p><button className="button secondary" onClick={() => { setSearch(''); setFilter('All') }}>Clear filters</button></div>}
+    <a className="playlist-link" href={PLAYLIST_URL} target="_blank" rel="noopener noreferrer"><span><strong>Your private YouTube playlist</strong><small>120 entries in programme order. Sign in to its owner account on YouTube.</small></span><ArrowUpRight size={22} /></a>
+  </>
+}
+
+function Progress({ state, days, today }: { state: AppState; days: Workout[]; today: string }) {
+  const required = days.filter((day) => !day.optional && day.ids.length)
+  const completed = required.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'complete').length
+  const restCount = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'rest').length
+  const missedCount = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'not-done').length
+  const dates = Array.from({ length: 7 }, (_, index) => addDays(today, index - 6))
+  const average = weightAverage(state.daily, dates)
+  const measured = Object.entries(state.daily).filter((entry): entry is [string, { weight: number }] => entry[1].weight !== undefined).sort(([a], [b]) => a.localeCompare(b)).slice(-30)
+  const low = measured.length ? Math.min(...measured.map(([, log]) => log.weight)) : 0
+  const high = measured.length ? Math.max(...measured.map(([, log]) => log.weight)) : 0
+  const points = measured.map(([, log], index) => `${20 + index * 560 / Math.max(1, measured.length - 1)},${140 - ((log.weight - low) / (high - low || 1)) * 100}`).join(' ')
+  const records = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) || Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length)
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">YOUR PACE. YOUR PROGRESS.</p><h1>Stronger than a number.</h1><p className="subtitle">Notice performance, consistency, energy and recovery.</p></div><TrendingUp className="page-icon" /></div>
+    <div className="stats-grid"><div className="stat-card"><CheckCircle2 /><span>Required sessions</span><strong>{completed}<small> / 60</small></strong><div className="mini-track"><i style={{ width: `${completed / 60 * 100}%` }} /></div></div><div className="stat-card"><Activity /><span>7-day weight average</span><strong>{average === null ? '--' : average.toFixed(1)}<small> kg</small></strong><small>{dates.filter((date) => state.daily[date]?.weight !== undefined).length} recorded days; blanks excluded</small></div><div className="stat-card"><Dumbbell /><span>Sessions with set logs</span><strong>{records.filter((day) => Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length > 0).length}</strong><small>Technique and effort count too.</small></div></div>
+    <div className="tracker-summary"><span><i className="legend-dot complete" /> {completed} required complete</span><span><i className="legend-dot rest" /> {restCount} rest recorded</span><span><i className="legend-dot not-done" /> {missedCount} not done</span></div>
+    <div className="content-columns"><div><section className="panel"><div className="section-heading"><h2>Weight, in context.</h2><span className="small muted">Last 30 entries</span></div>{measured.length ? <><svg className="weight-chart" viewBox="0 0 600 170" role="img" aria-label="Recorded weight trend; exact values listed below"><path d="M20 140H580" stroke="#dce4db" /><polyline points={points} fill="none" stroke="#39775c" strokeWidth="3" strokeLinejoin="round" />{measured.map(([, log], index) => <circle key={index} cx={20 + index * 560 / Math.max(1, measured.length - 1)} cy={140 - ((log.weight - low) / (high - low || 1)) * 100} r="4" fill="#39775c" />)}</svg><div className="chart-labels"><span>{formatDate(measured[0][0])}</span><span>{formatDate(measured[measured.length - 1][0])}</span></div><details className="info-details"><summary>Exact weight entries</summary>{measured.map(([date, log]) => <p key={date} className="record-line"><span>{formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><strong>{log.weight} kg</strong></p>)}</details></> : <div className="empty-chart"><TrendingUp size={32} /><p>Your check-ins will appear here.<br />Weight tracking is optional.</p></div>}<p className="fine-print">Fluid and menstrual-cycle changes affect short-term weight. Recomposition can happen without a falling scale.</p></section>
+      <section className="panel"><h2>Twelve weeks of showing up.</h2><div className="progress-weeks">{Array.from({ length: 12 }, (_, index) => {
+        const block = required.filter((day) => day.training_week === index + 1)
+        const count = block.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) === 'complete').length
+        return <div key={index}><span>W{index + 1}</span><div className="week-dots" aria-label={`Week ${index + 1}: ${count} of 5 completed`}>{block.map((day) => <i key={day.day} title={`${day.weekday}: ${statusLabel(workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]))}`} className={workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) ?? ''} />)}</div><small>{count}/5</small></div>
+      })}</div></section>
+      <section className="panel"><h2>Your training journal</h2>{records.length ? <div className="journal-list">{[...records].reverse().map((day) => {
+        const entry = state.sessions[sessionKey(state.startDate, day.day)]
+        const sets = Object.entries(entry.sets).filter(([, value]) => Object.values(value).some((number) => number !== undefined))
+        const status = workoutStatus(entry)
+        return <details key={day.day}><summary><span><strong>{shortSession(day)}</strong><small>{formatDate(day.date)} &middot; {statusLabel(status)} &middot; {sets.length} set/side entries</small></span>{status === 'complete' ? <CheckCircle2 size={19} /> : status === 'rest' ? <Leaf size={19} /> : <MoreHorizontal size={19} />}</summary>{sets.length ? sets.map(([key, set]) => <p className="record-line" key={key}><span>{key.replaceAll('-', ' ')}</span><strong>{set.kg !== undefined ? `${set.kg} kg / ` : ''}{set.reps !== undefined ? `${set.reps} reps` : set.seconds !== undefined ? `${set.seconds} sec` : 'No reps entered'}{set.rpe !== undefined ? ` / RPE ${set.rpe}` : ''}</strong></p>) : <p className="small muted">{statusLabel(status)} recorded; no sets entered.</p>}</details>
+      })}</div> : <p className="section-intro">Completed workouts and saved sets will appear here. Compare the same exercise, load and range of motion over time.</p>}</section>
+    </div><aside><div className="panel"><span className="eyebrow"><Target size={14} /> YOUR FOUR ANCHORS</span><h3>Progress beyond the scale.</h3><ul className="habit-list"><li><Dumbbell /><span><strong>Build strength</strong>More controlled reps or load at comparable effort.</span></li><li><Heart /><span><strong>Recover well</strong>7-9 hours sleep and no training through pain.</span></li><li><Flame /><span><strong>Fuel consistently</strong>105-110 g protein; no crash dieting or compensatory fasting.</span></li><li><Leaf /><span><strong>Keep perspective</strong>Consistent waist/hip measurements. Optional photos on days 1, 29, 57 and 84.</span></li></ul></div><div className="panel quiet-note"><LockKeyhole /><p>Logs stay in this browser on this device. They do not sync between phones. Export a backup before clearing site data or changing your hosting address.</p></div></aside></div>
+  </>
+}
+
+function App() {
+  const { state, error, blocked, raw, commit, reset } = useAppStorage()
+  const today = useLocalDate()
+  const online = useOnline()
+  const days = schedule(state.startDate)
+  const [tab, setTab] = useState<Tab>('Today')
+  const [selected, setSelected] = useState<number | null>(null)
+  const [video, setVideo] = useState<Video | null>(null)
+  const [settings, setSettings] = useState(false)
+  const [settingsMessage, setSettingsMessage] = useState('')
+  const [dataRevision, setDataRevision] = useState(0)
+  const [install, setInstall] = useState<InstallEvent | null>(null)
+  const [swError, setSwError] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const { needRefresh: [needRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW({
+    onRegisterError: (reason) => setSwError(`Offline installation could not be prepared: ${String(reason)}. The online app still works.`),
+  })
+  useEffect(() => {
+    const listener = (event: Event) => { if (isInstallEvent(event)) { event.preventDefault(); setInstall(event) } }
+    window.addEventListener('beforeinstallprompt', listener)
+    return () => window.removeEventListener('beforeinstallprompt', listener)
+  }, [])
+  const index = selected ?? todayIndex(state.startDate, today)
+  const day = days[index]
+  function chooseDay(next: number) { setSelected(next); setTab('Today'); window.scrollTo({ top: 0, behavior: 'instant' }) }
+  function navigate(next: Tab) { setTab(next); if (next === 'Today') setSelected(null); window.scrollTo({ top: 0, behavior: 'instant' }) }
+  function changeStart(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = new FormData(event.currentTarget).get('startDate')
+    if (typeof value !== 'string' || !isISODate(value)) { setSettingsMessage('Choose a valid date.'); return }
+    if (value !== state.startDate && !window.confirm('Start a new dated schedule? Existing workout logs remain in backups under the old start date; daily check-ins are kept.')) return
+    if (commit({ ...state, startDate: value })) { setSelected(null); setSettingsMessage('Start date saved. Weekday training split preserved.') }
+  }
+  async function importFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      if (file.size > BACKUP_LIMIT) throw new Error('Choose a DayStrong JSON backup smaller than 5 MB.')
+      const next = parseBackup(await file.text())
+      if (!window.confirm('Replace this device’s saved app data with the selected backup? Export your current data first if you need it.')) return
+      if (commit(next, true)) { setSelected(null); setDataRevision((value) => value + 1); setSettingsMessage('Backup imported. Data is saved on this device.') }
+    } catch (reason) {
+      setSettingsMessage(reason instanceof Error ? reason.message : 'Could not read the backup. Existing data was not changed.')
+    } finally { event.target.value = '' }
+  }
+  const tabs = [{ name: 'Today' as const, icon: House }, { name: 'Plan' as const, icon: CalendarDays }, { name: 'Library' as const, icon: Library }, { name: 'Progress' as const, icon: TrendingUp }]
+  return <div className="app-shell">
+    <a className="skip-link" href="#main">Skip to content</a>
+    <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
+    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>84 DAYS &middot; ONE STRONGER YOU</span></nav>
+    <main id="main">
+      {!online && <div className="status-banner"><WifiOff size={17} /><span>Offline: plan and logs available. YouTube playback needs internet.</span></div>}
+      {error && <div role="alert" className="status-banner error"><Info size={19} /><span>{error} <button className="text-button" onClick={() => setSettings(true)}>Open Settings</button></span></div>}
+      {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
+      {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
+      {offlineReady && <div className="status-banner good"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
+      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} />}
+      {tab === 'Plan' && <Plan key={state.startDate} days={days} state={state} choose={chooseDay} today={today} />}
+      {tab === 'Library' && <VideoLibrary play={setVideo} />}
+      {tab === 'Progress' && <Progress state={state} days={days} today={today} />}
+      <footer className="page-footer"><span><Leaf size={15} /> Progress, not punishment.</span><span>Local data. Real rest. Your own pace.</span></footer>
+    </main>
+    <nav className="mobile-nav" aria-label="Mobile navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon size={21} /><span>{name}</span></button>)}</nav>
+    {video && <VideoPlayer key={video.video_id} video={video} online={online} close={() => setVideo(null)} />}
+    {settings && <Modal title="Your space, your settings" close={() => setSettings(false)}>
+      <div className="settings-content"><div className="privacy-note"><ShieldCheck size={24} /><div><strong>Private by design, local by choice.</strong><p>No account or cloud database. Logs stay in this browser; clearing site data removes them. Hosting the app later does not automatically sync your data.</p></div></div>
+        <section><h3>Install on your phone</h3><p><strong>iPhone:</strong> open the eventual HTTPS app address in Safari, use Share (or More) &rarr; Add to Home Screen, then Open as Web App if offered.</p><p><strong>Android:</strong> open the HTTPS address in Chrome and choose Install app / Add to Home screen.</p>{install && <button className="button primary full" onClick={async () => { await install.prompt(); const choice = await install.userChoice; setSettingsMessage(choice.outcome === 'accepted' ? 'Installation accepted. Follow your browser’s instructions.' : 'Installation dismissed. You can try again from your browser menu.'); setInstall(null) }}><ArrowDownToLine size={17} /> Install DayStrong</button>}<p className="callout small"><strong>Local preview is on this computer.</strong> A phone cannot use this computer's localhost address. Phone installation needs a reachable HTTPS host, such as a later Azure deployment. LAN HTTP is not enough for full PWA installation/offline support.</p></section>
+        <section><h3>Programme start date</h3><form className="start-form" onSubmit={changeStart}><label><span>Start date</span><input name="startDate" type="date" defaultValue={state.startDate} required /></label><button className="button secondary" type="submit">Save date <ArrowRight size={16} /></button></form><p className="fine-print">The Monday-Sunday split is preserved for any start date. Changing dates creates a separate workout-log schedule; previous logs remain in exports. Daily health check-ins stay tied to their actual dates.</p></section>
+        <section><h3>Backup &amp; move devices</h3><p>Export from one phone and import on the other. There is no automatic sync. Backups contain your personal fitness logs; keep them somewhere private.</p><div className="backup-buttons"><button className="button secondary" disabled={blocked} onClick={() => downloadText(createBackup(state), `daystrong-backup-${today}.json`)}><ArrowDownToLine size={17} /> Export backup</button><button className="button secondary" onClick={() => inputRef.current?.click()}><Upload size={17} /> Import backup</button></div><input hidden ref={inputRef} type="file" accept=".json,application/json" onChange={(event) => { void importFile(event) }} />{blocked && raw !== null && <button className="button secondary full" onClick={() => downloadText(raw, `daystrong-recovery-${today}.txt`, 'text/plain')}>Export unreadable recovery file</button>}</section>
+        <section><h3>Safety, fuel &amp; recovery</h3><p>No spot-fat-loss claims and no compulsory HIIT. Aim for 105-110 g protein from foods you eat: paneer, soy, moong, rajma, curd, milk or protein powder. Eggs, onion and cabbage are not required. Eat sustainably and sleep 7-9 hours.</p><p>Stop for pain or unusual symptoms. Persistent disproportionate breathlessness or early leg fatigue needs medical assessment before increasing intensity; chest pain, fainting or severe breathlessness at rest needs urgent care. Replace overhead triceps work with close-grip floor presses.</p></section>
+        <a className="button secondary full" href={PLAYLIST_URL} target="_blank" rel="noopener noreferrer">Open your private playlist <ArrowUpRight size={17} /></a>
+        <button className="button danger full" onClick={() => { if (window.confirm('Delete only DayStrong progress from this browser? This cannot be undone. Export a backup first.')) { if (reset()) { setSelected(null); setDataRevision((value) => value + 1); setSettingsMessage('DayStrong data cleared from this browser.') } } }}><RotateCcw size={16} /> Reset this device's app data</button>
+        {settingsMessage && <p className="form-message" role="status">{settingsMessage}</p>}
+        <p className="fine-print">DayStrong v1 &middot; YouTube playback connects to Google after you load a video. No YouTube credentials are stored in the app.</p>
+      </div>
+    </Modal>}
+  </div>
+}
+
+export default App
