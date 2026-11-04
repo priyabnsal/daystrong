@@ -118,6 +118,12 @@ Use the project's `feature/* -> develop -> main` workflow. Merging into `main`
 publishes automatically. Alternatively, GitHub **Actions > Publish DayStrong >
 Run workflow** republishes the selected `main` revision.
 
+With GitHub CLI authenticated, the equivalent manual publishing command is:
+
+```powershell
+gh workflow run azure-static-web-apps.yml --repo priyabnsal/daystrong --ref main
+```
+
 Azure **Overview** provides the public URL and SKU. GitHub **Actions** provides
 build/deployment logs. To rotate a deployment credential, reset the token in
 Azure and replace the GitHub Actions secret, then rerun the workflow.
