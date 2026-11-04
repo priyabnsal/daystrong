@@ -4,7 +4,10 @@ import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Chec
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DailyForm, ExerciseLog, Modal, VideoCard, VideoPlayer } from './components'
 import type { Commit } from './components'
-import { useAppStorage, useLocalDate, useOnline } from './hooks'
+import { useAppStorage, useLocalDate, useOnline, useRestTimer } from './hooks'
+import type { RestTimer } from './hooks'
+import { SessionNotes, WorkoutMode } from './WorkoutMode'
+import { ProgressInsights } from './ProgressInsights'
 import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
 import type { Video, Workout } from './program'
 import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
@@ -20,7 +23,7 @@ function isInstallEvent(event: Event): event is InstallEvent {
   return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event
 }
 
-function Today({ day, state, commit, play, today, previous, next, goToday }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void }) {
+function Today({ day, state, commit, play, today, previous, next, goToday, timer }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void; timer: RestTimer }) {
   const key = sessionKey(state.startDate, day.day)
   const session = state.sessions[key] ?? { sets: {} }
   const status = workoutStatus(session)
@@ -47,6 +50,7 @@ function Today({ day, state, commit, play, today, previous, next, goToday }: { d
       <div className="hero-bottom"><span>{done ? <><CheckCircle2 size={17} /> Session completed</> : rest ? <><Leaf size={17} /> No workout required</> : <><CircleDashed size={17} /> {completedThisWeek} of 5 required sessions this week</>}</span>{mainVideo && <button className="button lime" onClick={() => play(mainVideo)}><span>Start session</span><ArrowUpRight size={18} /></button>}</div>
     </section>
     <div className="day-navigation"><button className="icon-button" disabled={!previous} onClick={previous} aria-label="Previous workout day"><ChevronLeft size={20} /></button><span><strong>{day.weekday}</strong><small>{formatDate(day.date, { day: 'numeric', month: 'long' })}</small></span><button className="text-button" onClick={goToday}>Today</button><button className="icon-button" disabled={!next} onClick={next} aria-label="Next workout day"><ChevronRight size={20} /></button></div>
+    {!rest && <WorkoutMode day={day} exercises={exercises} mainVideo={mainVideo} state={state} commit={commit} play={play} timer={timer} />}
     <div className="content-columns"><div>
       <div className="section-heading"><h2>{rest ? 'Permission to pause' : 'Your session, in order'}</h2><span className="muted small">{rest ? 'Rest day' : `${day.ids.length} video${day.ids.length > 1 ? 's' : ''}`}</span></div>
       {rest ? <div className="panel rest-panel"><Leaf size={32} /><h3>Rest is part of the programme.</h3><p>Eat normally, hydrate and get some sleep. You do not need to earn your rest day.</p></div> : <div className="video-stack">{day.ids.map((id, index) => {
@@ -55,6 +59,7 @@ function Today({ day, state, commit, play, today, previous, next, goToday }: { d
       })}</div>}
       <div className="panel session-notes"><div className="section-heading"><h3><Info size={17} /> Your coaching notes</h3></div><p>{day.notes}</p>{exercises.length > 0 && <p className="callout"><strong>Your card takes priority.</strong> Video sets count toward the targets below, not in addition. Pause for rest, skip surplus rounds and fill missing patterns. Stop by 60 minutes.</p>}</div>
       {exercises.length > 0 && <section className="strength-section"><div className="section-heading"><h2>Lift with intention.</h2><span className="small muted">Tap an exercise to log</span></div><p className="section-intro">Track actual weights, reps and effort. RPE 7 = about 3 clean reps left; RPE 8 = about 2.</p>{exercises.map((exercise) => <ExerciseLog key={`${key}-${exercise.id}`} day={day} exercise={exercise} state={state} commit={commit} />)}</section>}
+      <SessionNotes day={day} state={state} commit={commit} />
       <section className="panel workout-tracker" aria-label="Workout tracker">
         <div className="section-heading"><h2>How did today go?</h2><span className={`status-tag ${status ?? ''}`} role="status">{statusLabel(status)}</span></div>
         <p>Record this day's outcome. Rest and missed days stay visible without changing your schedule.</p>
@@ -114,11 +119,12 @@ function Progress({ state, days, today }: { state: AppState; days: Workout[]; to
   const low = measured.length ? Math.min(...measured.map(([, log]) => log.weight)) : 0
   const high = measured.length ? Math.max(...measured.map(([, log]) => log.weight)) : 0
   const points = measured.map(([, log], index) => `${20 + index * 560 / Math.max(1, measured.length - 1)},${140 - ((log.weight - low) / (high - low || 1)) * 100}`).join(' ')
-  const records = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) || Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length)
+  const records = days.filter((day) => workoutStatus(state.sessions[sessionKey(state.startDate, day.day)]) || Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length || state.sessions[sessionKey(state.startDate, day.day)]?.notes)
   return <>
     <div className="page-heading"><div><p className="eyebrow">YOUR PACE. YOUR PROGRESS.</p><h1>Stronger than a number.</h1><p className="subtitle">Notice performance, consistency, energy and recovery.</p></div><TrendingUp className="page-icon" /></div>
     <div className="stats-grid"><div className="stat-card"><CheckCircle2 /><span>Required sessions</span><strong>{completed}<small> / 60</small></strong><div className="mini-track"><i style={{ width: `${completed / 60 * 100}%` }} /></div></div><div className="stat-card"><Activity /><span>7-day weight average</span><strong>{average === null ? '--' : average.toFixed(1)}<small> kg</small></strong><small>{dates.filter((date) => state.daily[date]?.weight !== undefined).length} recorded days; blanks excluded</small></div><div className="stat-card"><Dumbbell /><span>Sessions with set logs</span><strong>{records.filter((day) => Object.keys(state.sessions[sessionKey(state.startDate, day.day)]?.sets ?? {}).length > 0).length}</strong><small>Technique and effort count too.</small></div></div>
     <div className="tracker-summary"><span><i className="legend-dot complete" /> {completed} required complete</span><span><i className="legend-dot rest" /> {restCount} rest recorded</span><span><i className="legend-dot not-done" /> {missedCount} not done</span></div>
+    <ProgressInsights key={state.startDate} state={state} days={days} today={today} />
     <div className="content-columns"><div><section className="panel"><div className="section-heading"><h2>Weight, in context.</h2><span className="small muted">Last 30 entries</span></div>{measured.length ? <><svg className="weight-chart" viewBox="0 0 600 170" role="img" aria-label="Recorded weight trend; exact values listed below"><path d="M20 140H580" stroke="#dce4db" /><polyline points={points} fill="none" stroke="#39775c" strokeWidth="3" strokeLinejoin="round" />{measured.map(([, log], index) => <circle key={index} cx={20 + index * 560 / Math.max(1, measured.length - 1)} cy={140 - ((log.weight - low) / (high - low || 1)) * 100} r="4" fill="#39775c" />)}</svg><div className="chart-labels"><span>{formatDate(measured[0][0])}</span><span>{formatDate(measured[measured.length - 1][0])}</span></div><details className="info-details"><summary>Exact weight entries</summary>{measured.map(([date, log]) => <p key={date} className="record-line"><span>{formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><strong>{log.weight} kg</strong></p>)}</details></> : <div className="empty-chart"><TrendingUp size={32} /><p>Your check-ins will appear here.<br />Weight tracking is optional.</p></div>}<p className="fine-print">Fluid and menstrual-cycle changes affect short-term weight. Recomposition can happen without a falling scale.</p></section>
       <section className="panel"><h2>Twelve weeks of showing up.</h2><div className="progress-weeks">{Array.from({ length: 12 }, (_, index) => {
         const block = required.filter((day) => day.training_week === index + 1)
@@ -129,7 +135,7 @@ function Progress({ state, days, today }: { state: AppState; days: Workout[]; to
         const entry = state.sessions[sessionKey(state.startDate, day.day)]
         const sets = Object.entries(entry.sets).filter(([, value]) => Object.values(value).some((number) => number !== undefined))
         const status = workoutStatus(entry)
-        return <details key={day.day}><summary><span><strong>{shortSession(day)}</strong><small>{formatDate(day.date)} &middot; {statusLabel(status)} &middot; {sets.length} set/side entries</small></span>{status === 'complete' ? <CheckCircle2 size={19} /> : status === 'rest' ? <Leaf size={19} /> : <MoreHorizontal size={19} />}</summary>{sets.length ? sets.map(([key, set]) => <p className="record-line" key={key}><span>{key.replaceAll('-', ' ')}</span><strong>{set.kg !== undefined ? `${set.kg} kg / ` : ''}{set.reps !== undefined ? `${set.reps} reps` : set.seconds !== undefined ? `${set.seconds} sec` : 'No reps entered'}{set.rpe !== undefined ? ` / RPE ${set.rpe}` : ''}</strong></p>) : <p className="small muted">{statusLabel(status)} recorded; no sets entered.</p>}</details>
+        return <details key={day.day}><summary><span><strong>{shortSession(day)}</strong><small>{formatDate(day.date)} &middot; {statusLabel(status)} &middot; {sets.length} set/side entries</small></span>{status === 'complete' ? <CheckCircle2 size={19} /> : status === 'rest' ? <Leaf size={19} /> : <MoreHorizontal size={19} />}</summary>{sets.length ? sets.map(([key, set]) => <p className="record-line" key={key}><span>{key.replaceAll('-', ' ')}</span><strong>{set.kg !== undefined ? `${set.kg} kg / ` : ''}{set.reps !== undefined ? `${set.reps} reps` : set.seconds !== undefined ? `${set.seconds} sec` : 'No reps entered'}{set.rpe !== undefined ? ` / RPE ${set.rpe}` : ''}</strong></p>) : <p className="small muted">No sets entered; outcome: {statusLabel(status)}.</p>}{entry.notes && <p className="journal-note">{entry.notes}</p>}</details>
       })}</div> : <p className="section-intro">Completed workouts and saved sets will appear here. Compare the same exercise, load and range of motion over time.</p>}</section>
     </div><aside><div className="panel"><span className="eyebrow"><Target size={14} /> YOUR FOUR ANCHORS</span><h3>Progress beyond the scale.</h3><ul className="habit-list"><li><Dumbbell /><span><strong>Build strength</strong>More controlled reps or load at comparable effort.</span></li><li><Heart /><span><strong>Recover well</strong>7-9 hours sleep and no training through pain.</span></li><li><Flame /><span><strong>Fuel consistently</strong>105-110 g protein; no crash dieting or compensatory fasting.</span></li><li><Leaf /><span><strong>Keep perspective</strong>Consistent waist/hip measurements. Optional photos on days 1, 29, 57 and 84.</span></li></ul></div><div className="panel quiet-note"><LockKeyhole /><p>Logs stay in this browser on this device. They do not sync between phones. Export a backup before clearing site data or changing your hosting address.</p></div></aside></div>
   </>
@@ -139,6 +145,7 @@ function App() {
   const { state, error, blocked, raw, commit, reset } = useAppStorage()
   const today = useLocalDate()
   const online = useOnline()
+  const timer = useRestTimer()
   const days = schedule(state.startDate)
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
@@ -191,7 +198,8 @@ function App() {
       {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
       {offlineReady && <div className="status-banner good"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
-      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} />}
+      {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
+      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} />}
       {tab === 'Plan' && <Plan key={state.startDate} days={days} state={state} choose={chooseDay} today={today} />}
       {tab === 'Library' && <VideoLibrary play={setVideo} />}
       {tab === 'Progress' && <Progress state={state} days={days} today={today} />}

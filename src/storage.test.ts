@@ -17,6 +17,15 @@ describe('private tracker persistence and backups', () => {
     expect(workoutStatus({ status: 'rest', sets: {} })).toBe('rest')
   })
 
+  it('backs up session notes and guide position without losing old logs', () => {
+    const state = initialState()
+    state.sessions['2026-11-05/5'] = { notes: 'Used a slower lowering phase.\nFelt controlled.', focusIndex: 2, sets: { 'squat-1': { kg: 5, reps: 10 } } }
+    expect(parseBackup(createBackup(state))).toEqual(state)
+    expect(parseBackup(createBackup(initialState()))).toEqual(initialState())
+    expect(stateSchema.safeParse({ ...state, sessions: { '2026-11-05/5': { notes: 'x'.repeat(2001), sets: {} } } }).success).toBe(false)
+    expect(stateSchema.safeParse({ ...state, sessions: { '2026-11-05/5': { focusIndex: -1, sets: {} } } }).success).toBe(false)
+  })
+
   it('rejects malformed or unsupported imports and invalid tracker data', () => {
     expect(() => parseBackup('{')).toThrow('not valid JSON')
     expect(() => parseBackup(JSON.stringify({ app: 'Other', state: initialState() }))).toThrow('Not a valid')

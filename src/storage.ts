@@ -26,6 +26,8 @@ export const dailySchema = z.object({
 const sessionSchema = z.object({
   status: z.enum(['complete', 'rest', 'not-done']).optional(),
   completedAt: z.iso.datetime().optional(),
+  notes: z.string().max(2000).optional(),
+  focusIndex: z.number().int().min(0).max(39).optional(),
   sets: z.record(setKey, setEntrySchema).refine((value) => Object.keys(value).length <= 200),
 }).strict()
 export const stateSchema = z.object({

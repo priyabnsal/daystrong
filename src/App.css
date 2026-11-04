@@ -87,6 +87,47 @@ main { padding-top: 34px; }
 .callout { border-left: 2px solid #aebd8d; padding: 10px 12px; background: #f1f3e8; border-radius: 0 7px 7px 0; margin-top: 14px; font-size: 11px; line-height: 1.7; color: #64734f; }
 .section-intro { color: #7c8573; font-size: 12px; margin: -5px 0 15px; }
 .strength-section { margin: 30px 0 18px; }
+.workout-mode-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
+.workout-mode .section-heading > span { font-size: 9px; }
+.focus-card, .rest-timer { min-width: 0; border-radius: 12px; padding: 18px; background: #f1f5e9; }
+.focus-card h3 { font-size: 23px; margin-top: 12px; }
+.focus-card > p { font-size: 12px; overflow-wrap: anywhere; }
+.focus-prescription { color: #536e42; margin-bottom: 12px; }
+.focus-card > .button { margin-top: 12px; }
+.focus-navigation { display: flex; justify-content: space-between; gap: 10px; margin: 18px 0 12px; }
+.focus-navigation .button { min-height: 46px; }
+.focus-next { color: #657652; }
+.rest-timer { background: #edf0e3; text-align: center; }
+.rest-timer h3 { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.rest-timer output { display: block; font-size: clamp(42px, 6vw, 64px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.05em; margin: 8px 0 14px; }
+.timer-presets, .timer-actions { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+.timer-presets button { border: 1px solid #cbd6ba; border-radius: 8px; background: var(--paper); min-width: 48px; min-height: 44px; font-size: 12px; }
+.timer-presets button[aria-pressed='true'] { background: var(--lime); border-color: #9fb86c; }
+.timer-actions { margin-top: 13px; }
+.timer-actions .button { min-height: 44px; padding-inline: 12px; }
+.timer-status { font-size: 12px; color: #536e42; margin-top: 14px; }
+.personal-session-notes .button { margin-top: 14px; }
+.journal-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: #536e42; margin-top: 12px; }
+.weekly-insights .section-heading h2, .exercise-history h2 { display: flex; align-items: center; gap: 8px; }
+.weekly-insights .section-heading > label { min-width: 110px; }
+.insight-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+.insight-metrics > div { background: #f1f5e9; padding: 14px; border-radius: 10px; }
+.insight-metrics dt { font-size: 11px; color: #647650; }
+.insight-metrics dd { margin: 9px 0 0; font-size: 23px; font-weight: 600; }
+.insight-metrics dd small { display: block; font-size: 10px; font-weight: 400; margin-top: 6px; color: #727c6a; }
+.exercise-history > label { display: block; max-width: 420px; }
+.recorded-bests { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
+.recorded-bests.two-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recorded-bests > div { background: #edf2e4; border-radius: 12px; padding: 17px; min-width: 0; }
+.recorded-bests strong, .recorded-bests small { display: block; overflow-wrap: anywhere; }
+.recorded-bests strong { font-size: 18px; margin: 10px 0 6px; }
+.recorded-bests small { font-size: 11px; color: #657652; }
+.history-table-wrap { overflow-x: auto; margin-top: 18px; }
+.history-table-wrap table { width: 100%; min-width: 420px; border-collapse: collapse; text-align: left; font-size: 12px; }
+.history-table-wrap caption { text-align: left; color: #727c6a; padding-bottom: 12px; font-size: 11px; }
+.history-table-wrap th, .history-table-wrap td { padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.history-table-wrap th { color: #536e42; font-size: 11px; }
+.empty-history { margin-top: 18px; font-size: 12px; }
 .exercise { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; margin-bottom: 9px; }
 .exercise summary { padding: 16px; display: flex; align-items: center; gap: 12px; justify-content: space-between; min-height: 69px; list-style: none; }
 .exercise summary::-webkit-details-marker { display: none; }
@@ -309,6 +350,11 @@ main { padding-top: 34px; }
   .hero-bottom > .button { font-size: 10px; padding: 11px 12px; border-radius: 10px; }
   .hero-bottom > .button > svg { width: 16px; }
   .content-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .workout-mode-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workout-mode .section-heading { align-items: start; flex-wrap: wrap; }
+  .insight-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weekly-insights .section-heading { align-items: start; flex-wrap: wrap; }
+  .recorded-bests.two-sides { grid-template-columns: minmax(0, 1fr); }
   .day-navigation { margin: 14px 0 25px; }
   .day-navigation strong { font-size: 11px; }
   .day-navigation small { font-size: 10px; }

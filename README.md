@@ -31,6 +31,17 @@ npm exec --yes --package=npm@11 -- npm ci
 - Explicit **Complete**, **Rest day**, and **Not done** outcomes for each day.
 - Rest/missed outcomes are not counted as completed required workouts.
 - Prescribed exercise cards with per-set/per-side load, reps/time and RPE logs.
+- Workout Mode with a saved next/previous exercise guide, or an ordered video
+  guide on mobility/cardio days. Viewing steps never completes sets or sessions.
+- A pause/resume rest timer with 30/60/90/120-second presets and extra recovery
+  time. It keeps time across app tabs using a deadline, not callback counts.
+  Refreshing resets the timer; phone backgrounding may delay its finish notice.
+- Private per-session notes in the training journal and JSON backups.
+- Current-schedule exercise history and recorded bests with separate left/right
+  records and explicit total/per-hand load units. Best load is ranked before
+  reps at that load; bodyweight holds use seconds. No estimated max lifts.
+- Weekly completion, set/side entries, logged RPE, protein and sleep summaries.
+  Missing values are excluded rather than counted as zero.
 - Optional daily weight, seven-day weight average, protein, steps, sleep, energy,
   waist/hip measurements and a photo-taken checkbox. Images are not uploaded.
 - Local-only storage, validated JSON export/import and corrupt-data protection.

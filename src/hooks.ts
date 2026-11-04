@@ -23,6 +23,59 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, onlineSnapshot)
 }
 
+interface RestClock {
+  duration: number
+  remaining: number
+  deadline: number | null
+  phase: 'idle' | 'running' | 'paused' | 'finished'
+}
+
+export function useRestTimer() {
+  const [clock, setClock] = useState<RestClock>({ duration: 60_000, remaining: 60_000, deadline: null, phase: 'idle' })
+  useEffect(() => {
+    const deadline = clock.deadline
+    if (deadline === null) return
+    const update = () => {
+      const remaining = Math.max(0, deadline - Date.now())
+      setClock((current) => current.deadline !== deadline ? current : {
+        ...current, remaining, deadline: remaining ? deadline : null, phase: remaining ? 'running' : 'finished',
+      })
+    }
+    const id = window.setInterval(update, 1000)
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [clock.deadline])
+  const seconds = Math.ceil(clock.remaining / 1000)
+  return {
+    phase: clock.phase,
+    duration: clock.duration / 1000,
+    display: `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`,
+    select: (duration: number) => setClock({ duration: duration * 1000, remaining: duration * 1000, deadline: null, phase: 'idle' }),
+    start: () => setClock((current) => {
+      const remaining = current.remaining || current.duration
+      return { ...current, remaining, deadline: Date.now() + remaining, phase: 'running' }
+    }),
+    pause: () => setClock((current) => {
+      if (current.deadline === null) return current
+      const remaining = Math.max(0, current.deadline - Date.now())
+      return { ...current, remaining, deadline: null, phase: remaining ? 'paused' : 'finished' }
+    }),
+    extend: () => setClock((current) => {
+      const now = Date.now()
+      const remaining = (current.deadline === null ? current.remaining : Math.max(0, current.deadline - now)) + 30_000
+      return { ...current, remaining, deadline: current.deadline === null ? null : now + remaining, phase: current.deadline === null ? 'paused' : 'running' }
+    }),
+    reset: () => setClock((current) => ({ ...current, remaining: current.duration, deadline: null, phase: 'idle' })),
+  }
+}
+
+export type RestTimer = ReturnType<typeof useRestTimer>
+
 export function useAppStorage() {
   function readBrowserState() {
     try {
