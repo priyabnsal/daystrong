@@ -2,6 +2,7 @@ import { sessionKey, setRows, strengthCard } from './program'
 import type { Exercise, Workout } from './program'
 import { workoutStatus } from './storage'
 import type { AppState, SetEntry } from './storage'
+import { proteinForDate } from './nutrition'
 
 export interface PerformanceEntry extends SetEntry {
   day: Workout
@@ -49,7 +50,7 @@ export function weeklyInsights(state: AppState, days: Workout[], entries: Perfor
     notDone: block.filter((day) => status(day) === 'not-done').length,
     entries: logged.length,
     rpe: average(logged.map((entry) => entry.rpe)),
-    protein: average(block.map((day) => state.daily[day.date]?.protein)),
+    protein: average(block.map((day) => proteinForDate(state, day.date))),
     sleep: average(block.map((day) => state.daily[day.date]?.sleep)),
   }
 }

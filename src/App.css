@@ -264,6 +264,27 @@ main { padding-top: 34px; }
 .saved-workout-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .saved-workout-actions .text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .saved-workout-item .saved-workout-actions { margin-top: 10px; }
+.nutrition-shortcut { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
+.nutrition-shortcut > span { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #64715b; }
+.nutrition-date { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
+.nutrition-date label { flex: 1; min-width: 180px; }
+.nutrition-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 15px; }
+.nutrition-totals > div { background: #edf2e4; border-radius: 12px; padding: 14px; }
+.nutrition-totals dt { color: #647650; font-size: 12px; }
+.nutrition-totals dd { margin: 10px 0 0; font-size: 21px; font-weight: 600; }
+.nutrition-totals small { display: block; font-size: 10px; line-height: 1.6; margin-top: 8px; }
+.food-entry-form { display: grid; gap: 15px; margin-top: 20px; }
+.food-search-results { display: grid; gap: 8px; max-height: 350px; overflow-y: auto; margin-top: 15px; }
+.food-result { display: grid; gap: 8px; text-align: left; padding: 13px; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; }
+.food-result strong { font-size: 12px; overflow-wrap: anywhere; }
+.food-result small { color: #727e68; font-size: 10px; }
+.food-diary-list { display: grid; gap: 14px; margin-top: 16px; }
+.food-diary-entry { border-bottom: 1px solid var(--line); padding-bottom: 15px; overflow-wrap: anywhere; }
+.food-diary-entry h3, .food-diary-entry p { margin: 9px 0; }
+.food-diary-entry > p { font-size: 12px; }
+.nutrition-chart { display: block; width: 100%; height: auto; }
+.nutrition-chart text { font-size: 12px; fill: #647650; }
+.nutrition-message { margin-bottom: 20px; }
 .playlist-link { display: flex; justify-content: space-between; align-items: center; gap: 15px; text-decoration: none; border: 1px solid #dce4cb; padding: 19px; margin-top: 26px; border-radius: 13px; background: #edf1e2; color: #60734c; }
 .playlist-link strong { font-size: 13px; display: block; }
 .playlist-link small { display: block; font-size: 10px; line-height: 1.6; margin-top: 5px; color: #7c896d; }
@@ -395,6 +416,8 @@ main { padding-top: 34px; }
   .weight-tracker .section-heading { align-items: start; flex-wrap: wrap; }
   .weight-tracker .section-heading > span { font-size: 9px; }
   .weight-summary { grid-template-columns: minmax(0, 1fr); }
+  .nutrition-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .nutrition-totals dd { font-size: 19px; }
   .calendar-swap-form { grid-template-columns: minmax(0, 1fr); }
   .day-navigation { margin: 14px 0 25px; }
   .day-navigation strong { font-size: 11px; }
@@ -419,7 +442,7 @@ main { padding-top: 34px; }
   .checkbox span { font-size: 11px; }
   .checkin-card .daily-form { margin-top: 20px; }
   .page-footer { margin-top: 20px; padding-top: 20px; font-size: 9px; flex-direction: column; gap: 9px; align-items: center; }
-  .mobile-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #fffef9f5; backdrop-filter: blur(14px); border-top: 1px solid #e0e4d7; padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); box-shadow: 0 -7px 30px #233c2c06; }
+  .mobile-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #fffef9f5; backdrop-filter: blur(14px); border-top: 1px solid #e0e4d7; padding: 8px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); box-shadow: 0 -7px 30px #233c2c06; }
   .mobile-nav button { border: 0; padding: 10px 2px 6px; border-radius: 12px; background: transparent; color: #969d8c; font-size: 9px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 51px; }
   .mobile-nav button.active { color: #35593a; background: #edf2e3; font-weight: 650; }
   .mobile-nav button.active svg { stroke-width: 2.2; }

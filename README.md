@@ -52,6 +52,10 @@ npm exec --yes --package=npm@11 -- npm ci
   Missing values are excluded rather than counted as zero.
 - Optional daily weight, seven-day weight average, protein, steps, sleep, energy,
   waist/hip measurements and a photo-taken checkbox. Images are not uploaded.
+- A dated Nutrition diary with breakfast/lunch/dinner/snack entries, calories,
+  protein, carbs and fat totals, gram-based USDA portions, manual recipe/label
+  entries, editing/removal, a seven-day protein graph and a full macro history.
+  Unknown nutrients stay unknown; no calorie-restriction target is prescribed.
 - A dated weight editor on Today and Progress, with update/delete controls,
   7/30/84-day/all-time graphs and a seven-calendar-day moving-average trend.
   Graph spacing uses actual dates; missing days are not filled with zero.
@@ -77,6 +81,23 @@ they are not added to your YouTube account or playlist. No video metadata is
 automatically fetched. Opening the player still requires explicit **Load video**
 consent. The personal library supports up to 200 links and stays visible/editable
 offline, but video playback requires internet.
+
+Nutrition searches also stay on-device. The app includes 7,793 foods from
+USDA FoodData Central SR Legacy: final reference release April 2018, published
+in FoodData Central April 2019. It is not a live/current brand or recipe
+database. Choose raw/cooked preparation and edible grams carefully; values
+are estimates. Manual entries use nutrition for the entire portion you logged.
+The packaged database is loaded separately and precached for offline use.
+No API key, backend or third-party search request is needed.
+
+On dates with food entries, protein totals come from the diary, not a sum of
+diary protein and an earlier protein-only check-in. Earlier check-ins are
+preserved and used again if all food entries for that date are removed.
+Protein missing from any meal excludes that date from protein averages;
+known subtotals are still shown explicitly as partial. Saving other habits
+does not overwrite earlier protein-only values. Nutrition remains tied to
+actual dates when workouts are swapped or the programme start date changes.
+Food snapshots are included in validated JSON backups.
 
 Changing the start date creates a different workout-log namespace; old logs
 remain in backups and reappear if that original start date is restored.
@@ -189,6 +210,16 @@ automatic fix; review updates before deployment rather than using
 `npm audit fix --force` to install an incompatible toolchain.
 
 ## Programme sources
+
+`src\data\foods.json` is a compact, CC0/public-domain derivative of the
+[official USDA SR Legacy JSON archive](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip).
+Archive SHA256:
+`0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef`.
+It retains FDC IDs, descriptions, categories and per-100 g energy (nutrient
+1008, kcal), protein (1003, g), carbohydrate by difference (1005, g) and fat
+(1004, g). Missing values are never fabricated.
+[Data documentation](https://fdc.nal.usda.gov/data-documentation/) and
+[licensing](https://fdc.nal.usda.gov/api-guide/).
 
 `src\data\program.json` contains the verified video catalogue and original
 calendar. `src\program.ts` implements device-local scheduling and coaching

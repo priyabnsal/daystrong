@@ -35,6 +35,7 @@ export function ProgressInsights({ state, days, today }: { state: AppState; days
       </dl>
       <p className="small muted">{summary.rest} rest recorded &middot; {summary.notDone} not done &middot; {summary.optionalCompleted} optional complete</p>
       <p className="fine-print">Only entered data is averaged. Each side is a separate log entry. Planned deloads are not setbacks; these numbers are not targets to beat.</p>
+      <p className="fine-print">On food-diary dates, protein uses meal totals, not an earlier protein-only check-in. A date with missing meal protein is excluded from this average until those values are entered.</p>
     </section>
     <section className="panel exercise-history" aria-label="Exercise history">
       <div className="section-heading"><h2><Dumbbell size={19} /> Exercise history &amp; bests</h2></div>

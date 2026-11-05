@@ -115,18 +115,19 @@ const dailyFields = [
   { key: 'hips', label: 'Hips, widest (in)', placeholder: 'Weekly, optional', min: 1, max: 150, step: '0.1' },
 ] as const
 
-export function DailyForm({ value, date, save }: { value: DailyLog; date: string; save: (value: DailyLog) => boolean }) {
+export function DailyForm({ value, date, save, mealProtein }: { value: DailyLog; date: string; save: (value: DailyLog) => boolean; mealProtein?: { value: number | null; missing: number } }) {
   const [message, setMessage] = useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    const numbers = Object.fromEntries(dailyFields.map((field) => [field.key, optionalNumber(data, field.key)]))
+    const numbers = Object.fromEntries(dailyFields.map((field) => [field.key, field.key === 'protein' && mealProtein ? value.protein : optionalNumber(data, field.key)]))
     const parsed = dailySchema.safeParse({ ...value, ...numbers, energy: optionalNumber(data, 'energy'), notes: data.get('notes') || undefined, photoTaken: data.get('photoTaken') === 'on' })
     if (!parsed.success) { setMessage('Check the entered values. Nothing was saved.'); return }
     setMessage(save(parsed.data) ? 'Check-in saved on this device.' : 'Not saved. See the storage message at the top.')
   }
   return <form className="daily-form" onSubmit={submit} key={date}>
-    <div className="field-grid">{dailyFields.map((field) => <label key={field.key}><span>{field.label}</span><input name={field.key} type="number" inputMode={field.key === 'steps' ? 'numeric' : 'decimal'} min={field.min} max={field.max} step={field.step} placeholder={field.placeholder} defaultValue={value[field.key] ?? ''} /></label>)}</div>
+    <div className="field-grid">{dailyFields.map((field) => <label key={field.key}><span>{field.label}</span><input name={field.key} type="number" inputMode={field.key === 'steps' ? 'numeric' : 'decimal'} min={field.min} max={field.max} step={field.step} placeholder={field.placeholder} readOnly={field.key === 'protein' && !!mealProtein} defaultValue={field.key === 'protein' && mealProtein ? mealProtein.value ?? '' : value[field.key] ?? ''} /></label>)}</div>
+    {mealProtein && <p className="fine-print">Protein is supplied by this date&apos;s food diary; edit it in Nutrition. {mealProtein.missing ? 'Some entries lack protein values, so this date is excluded from protein averages until completed.' : 'Your earlier protein-only check-in is kept separately, not added to meal totals.'}</p>}
     <label><span>Energy</span><select name="energy" defaultValue={value.energy ?? ''}><option value="">Not recorded</option><option value="1">1 - Very low</option><option value="2">2 - Low</option><option value="3">3 - Okay</option><option value="4">4 - Good</option><option value="5">5 - Excellent</option></select></label>
     <label><span>How did you feel?</span><textarea name="notes" maxLength={2000} rows={2} placeholder="Energy, symptoms, modifications or a small win..." defaultValue={value.notes ?? ''} /></label>
     <label className="checkbox"><input type="checkbox" name="photoTaken" defaultChecked={value.photoTaken ?? false} /><span>I took a progress photo (kept in my own photo library).</span></label>

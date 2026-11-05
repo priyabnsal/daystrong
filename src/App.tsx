@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock3, Dumbbell, Flame, Heart, House, Info, Leaf, Library, LockKeyhole, MoreHorizontal, RotateCcw, Search, Settings2, ShieldCheck, Sparkles, Target, TrendingUp, Upload, WifiOff, Zap } from 'lucide-react'
+import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock3, Dumbbell, Flame, Heart, House, Info, Leaf, Library, LockKeyhole, MoreHorizontal, RotateCcw, Search, Settings2, ShieldCheck, Sparkles, Target, TrendingUp, Upload, Utensils, WifiOff, Zap } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DailyForm, ExerciseLog, Modal, VideoCard, VideoPlayer } from './components'
 import type { Commit } from './components'
@@ -12,13 +12,15 @@ import { WeightTracker } from './WeightTracker'
 import { CalendarSwap } from './CalendarSwap'
 import { SavedWorkoutLibrary } from './SavedWorkoutLibrary'
 import type { SavedWorkout } from './savedWorkouts'
+import { nutritionSummary } from './nutrition'
+import Nutrition from './NutritionDiary'
 import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
 import type { Video, Workout } from './program'
 import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
 import type { AppState, WorkoutStatus } from './storage'
 import './App.css'
 
-type Tab = 'Today' | 'Plan' | 'Library' | 'Progress'
+type Tab = 'Today' | 'Plan' | 'Library' | 'Progress' | 'Nutrition'
 interface InstallEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -27,7 +29,7 @@ function isInstallEvent(event: Event): event is InstallEvent {
   return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event
 }
 
-function Today({ day, state, commit, play, today, previous, next, goToday, timer }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void; timer: RestTimer }) {
+function Today({ day, state, commit, play, today, previous, next, goToday, timer, openNutrition }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void; timer: RestTimer; openNutrition: () => void }) {
   const key = sessionKey(state.startDate, day.day)
   const session = state.sessions[key] ?? { sets: {} }
   const status = workoutStatus(session)
@@ -51,6 +53,7 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
   return <>
     <div className="page-heading"><div><p className="eyebrow">{isToday ? formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' }) : before ? 'Your programme starts soon' : finished ? 'Your 84 days, ready to revisit' : 'Workout preview'}</p><h1>{isToday ? 'Make time for you.' : before ? 'Your next chapter.' : shortSession(day)}</h1><p className="subtitle">{isToday ? 'A little stronger. One session at a time.' : before ? `Starts ${formatDate(state.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. No catching up needed.` : 'Browse freely. Your plan stays in calendar order.'}</p></div><div className="heading-stamp"><Sparkles size={25} /><span>YOUR<br />OWN PACE</span></div></div>
     <WeightTracker state={state} commit={commit} today={today} />
+    <div className="nutrition-shortcut"><span><Utensils size={17} /> Food diary for {formatDate(today)}</span><button className="button secondary" onClick={openNutrition}>Track nutrition <ArrowRight size={16} /></button></div>
     <section className={`hero-card ${colorFor(day)}`}>
       <div className="hero-top"><span className="hero-tag"><span className="live-dot" /> {day.optional ? 'OPTIONAL SESSION' : rest ? 'RECOVERY COUNTS TOO' : isToday ? "TODAY'S FOCUS" : 'PLANNED SESSION'}</span><span className="hero-day">{moved ? 'SESSION' : 'DAY'} {String(day.day).padStart(2, '0')} / 84</span></div>
       <div className="hero-body"><div><p className="hero-week">Training week {day.training_week} &middot; {day.phase}{moved && <> &middot; moved from {formatDate(originalDate)}</>}</p><h2>{shortSession(day)}</h2><p>{rest ? 'Let recovery do its work. No make-up workouts, core requirement or step quota today.' : day.weekday === 'Monday' ? 'Strong legs, grounded core. This session keeps upper-body work light; preserve recovery around your upper-body day.' : day.weekday === 'Wednesday' ? 'Build your foundation. Controlled hinges, squats and glute work.' : day.weekday === 'Tuesday' ? 'Build strength through your back, shoulders, chest and arms.' : day.weekday === 'Thursday' ? 'Create space to move. Gentle mobility, steady breath and core control.' : day.optional ? 'A gentle invitation, never another obligation. Rest is equally valid.' : 'Find a comfortable rhythm. Low impact, no weights, no punishment.'}</p><div className="hero-metrics">{!rest && <><span><Clock3 size={16} /> {day.minutes.replace(' (optional)', '')} min</span><span><Target size={16} /> RPE {day.rpe}</span></>}<span><CalendarDays size={16} /> {formatDate(day.date)}</span></div></div><div className="hero-symbol" aria-hidden="true">{rest ? <Leaf /> : day.weekday === 'Thursday' || day.optional ? <Heart /> : day.weekday === 'Friday' ? <Activity /> : <Dumbbell />}</div></div>
@@ -75,7 +78,7 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
       </section>
     </div><aside>
       <div className="panel weekly-focus"><span className="eyebrow"><TrendingUp size={14} /> THIS WEEK'S INTENTION</span><h3>{day.weekly_focus}</h3><p>{day.progression}</p>{[4, 8].includes(day.training_week) && <span className="tag recovery">Deload week: less is the plan</span>}<details><summary>How to progress</summary><p>Build from the bottom of the rep range. When every set reaches the top with at least two clean reps left on two comparable exposures, increase the smallest safe load and return to the bottom. Do not increase load when technique deteriorates or pain occurs.</p><p>Monday's light upper sets do not qualify a Tuesday load increase. Tube labels do not equal actual resistance; use only rated, secure anchors.</p></details></div>
-      <div className="panel checkin-card"><div className="section-heading"><h3>Small habits, big picture.</h3><LockKeyhole size={17} /></div><p className="small muted">Private check-in for {formatDate(day.date)}.</p><DailyForm key={`${day.date}-${state.startDate}`} date={day.date} value={state.daily[day.date] ?? {}} save={(value) => commit({ ...state, daily: { ...state.daily, [day.date]: value } })} /></div>
+      <div className="panel checkin-card"><div className="section-heading"><h3>Small habits, big picture.</h3><LockKeyhole size={17} /></div><p className="small muted">Private check-in for {formatDate(day.date)}.</p><DailyForm key={`${day.date}-${state.startDate}`} date={day.date} value={state.daily[day.date] ?? {}} mealProtein={state.nutrition?.[day.date]?.length ? nutritionSummary(state, day.date).protein : undefined} save={(value) => commit({ ...state, daily: { ...state.daily, [day.date]: value } })} /></div>
     </aside></div>
   </>
 }
@@ -194,7 +197,7 @@ function App() {
       setSettingsMessage(reason instanceof Error ? reason.message : 'Could not read the backup. Existing data was not changed.')
     } finally { event.target.value = '' }
   }
-  const tabs = [{ name: 'Today' as const, icon: House }, { name: 'Plan' as const, icon: CalendarDays }, { name: 'Library' as const, icon: Library }, { name: 'Progress' as const, icon: TrendingUp }]
+  const tabs = [{ name: 'Today' as const, icon: House }, { name: 'Plan' as const, icon: CalendarDays }, { name: 'Library' as const, icon: Library }, { name: 'Progress' as const, icon: TrendingUp }, { name: 'Nutrition' as const, icon: Utensils }]
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
@@ -206,10 +209,11 @@ function App() {
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
       {offlineReady && <div className="status-banner good"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
       {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
-      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} />}
+      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} />}
       {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} />}
       {tab === 'Library' && <VideoLibrary key={dataRevision} state={state} commit={commit} play={setVideo} />}
       {tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
+      {tab === 'Nutrition' && <Nutrition key={dataRevision} state={state} commit={commit} today={today} />}
       <footer className="page-footer"><span><Leaf size={15} /> Progress, not punishment.</span><span>Local data. Real rest. Your own pace.</span></footer>
     </main>
     <nav className="mobile-nav" aria-label="Mobile navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined} onClick={() => navigate(name)}><Icon size={21} /><span>{name}</span></button>)}</nav>

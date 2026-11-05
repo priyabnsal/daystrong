@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { DEFAULT_START, isCalendarOrder, isISODate } from './program'
 import { savedWorkoutsSchema } from './savedWorkouts'
+import { nutritionSchema } from './nutrition'
 
 export const STORAGE_KEY = 'daystrong.state.v1'
 export const BACKUP_LIMIT = 5 * 1024 * 1024
@@ -35,6 +36,7 @@ export const stateSchema = z.object({
   schemaVersion: z.literal(1),
   startDate: dateSchema,
   savedWorkouts: savedWorkoutsSchema.optional(),
+  nutrition: nutritionSchema.optional(),
   calendar: z.record(dateSchema, z.array(z.number()).refine(isCalendarOrder, 'Each session must appear exactly once')).refine((value) => Object.keys(value).length <= 1000).optional(),
   sessions: z.record(sessionKeySchema, sessionSchema).refine((value) => Object.keys(value).length <= 5000),
   daily: z.record(dateSchema, dailySchema).refine((value) => Object.keys(value).length <= 10000),
