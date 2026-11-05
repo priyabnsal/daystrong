@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DEFAULT_START, isCalendarOrder, isISODate } from './program'
+import { DEFAULT_START, isCalendarOrder, isISODate, isSessionDates, validSessionDates } from './program'
 import { savedWorkoutsSchema } from './savedWorkouts'
 import { nutritionSchema } from './nutrition'
 import { recipesSchema } from './recipes'
@@ -33,6 +33,12 @@ const sessionSchema = z.object({
   focusIndex: z.number().int().min(0).max(39).optional(),
   sets: z.record(setKey, setEntrySchema).refine((value) => Object.keys(value).length <= 200),
 }).strict()
+export const unavailableSchema = z.array(dateSchema).max(3650, 'Save no more than 3,650 unavailable dates per programme.')
+  .refine((dates) => new Set(dates).size === dates.length, 'Unavailable dates must be unique.')
+const flexibleSchema = z.object({
+  dates: z.array(dateSchema.nullable()).length(84).refine(isSessionDates, 'Each assigned session needs a unique date; keep all 84 session positions.'),
+  unavailable: unavailableSchema,
+}).strict()
 export const stateSchema = z.object({
   schemaVersion: z.literal(1),
   startDate: dateSchema,
@@ -41,9 +47,10 @@ export const stateSchema = z.object({
   recipes: recipesSchema.optional(),
   theme: z.enum(['system', 'light', 'dark']).optional(),
   calendar: z.record(dateSchema, z.array(z.number()).refine(isCalendarOrder, 'Each session must appear exactly once')).refine((value) => Object.keys(value).length <= 1000).optional(),
+  flexible: z.record(dateSchema, flexibleSchema).refine((value) => Object.keys(value).length <= 1000).optional(),
   sessions: z.record(sessionKeySchema, sessionSchema).refine((value) => Object.keys(value).length <= 5000),
   daily: z.record(dateSchema, dailySchema).refine((value) => Object.keys(value).length <= 10000),
-}).strict()
+}).strict().refine((state) => Object.entries(state.flexible ?? {}).every(([start, plan]) => validSessionDates(start, plan.dates) && plan.unavailable.every((date) => date >= start)), 'Holiday plans must retain every required session on or after their programme start.')
 
 export type AppState = z.infer<typeof stateSchema>
 export type DailyLog = z.infer<typeof dailySchema>
@@ -52,6 +59,10 @@ export type WorkoutStatus = 'complete' | 'rest' | 'not-done'
 
 export function workoutStatus(session: AppState['sessions'][string] | undefined): WorkoutStatus | undefined {
   return session?.status ?? (session?.completedAt ? 'complete' : undefined)
+}
+
+export function hasRecordedWorkout(session: AppState['sessions'][string] | undefined): boolean {
+  return Boolean(session && (workoutStatus(session) || session.notes || Object.values(session.sets).some((set) => Object.values(set).some((value) => value !== undefined))))
 }
 
 export function statusLabel(status: WorkoutStatus | undefined): string {

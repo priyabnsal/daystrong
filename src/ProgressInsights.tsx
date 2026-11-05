@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Dumbbell, TrendingUp } from 'lucide-react'
 import { exerciseHistory, recordedBest, weeklyInsights } from './insights'
 import type { PerformanceEntry } from './insights'
-import { formatDate, strengthCard, todayIndex } from './program'
+import { formatDate, scheduleIndex, strengthCard } from './program'
 import type { Workout } from './program'
 import type { AppState } from './storage'
 
@@ -14,7 +14,7 @@ function performance(entry: PerformanceEntry): string {
 export function ProgressInsights({ state, days, today }: { state: AppState; days: Workout[]; today: string }) {
   const exercises = [...new Map(days.flatMap(strengthCard).map((exercise) => [exercise.id, exercise])).values()]
   const [exerciseId, setExerciseId] = useState(exercises[0]?.id ?? '')
-  const [week, setWeek] = useState(days[todayIndex(state.startDate, today)].training_week)
+  const [week, setWeek] = useState(days[scheduleIndex(days, today)].training_week)
   const entries = exerciseHistory(state, days)
   const selected = exercises.find((exercise) => exercise.id === exerciseId)
   const history = entries.filter((entry) => entry.exercise.id === exerciseId)
@@ -25,7 +25,7 @@ export function ProgressInsights({ state, days, today }: { state: AppState; days
     <section className="panel weekly-insights" aria-label="Weekly insights">
       <div className="section-heading"><h2><TrendingUp size={19} /> Your week, in context.</h2><label><span>Summary week</span><select value={week} onChange={(event) => setWeek(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>Week {index + 1}</option>)}</select></label></div>
       <p className="section-intro">{formatDate(block[0].date)} - {formatDate(block[block.length - 1].date)} &middot; {block[0].weekly_focus}</p>
-      {state.calendar?.[state.startDate] && <p className="fine-print">Training-week groups follow the original sessions; custom dates may not be consecutive. Protein and sleep use those sessions&apos; assigned calendar dates.</p>}
+      {(state.calendar?.[state.startDate] || state.flexible?.[state.startDate]) && <p className="fine-print">Training-week groups follow the original sessions; custom dates may not be consecutive. Protein and sleep use those sessions&apos; assigned calendar dates.</p>}
       <dl className="insight-metrics">
         <div><dt>Required complete</dt><dd>{summary.completed} / {summary.required}</dd></div>
         <div><dt>Logged set/side entries</dt><dd>{summary.entries}</dd></div>

@@ -10,13 +10,14 @@ import { SessionNotes, WorkoutMode } from './WorkoutMode'
 import { ProgressInsights } from './ProgressInsights'
 import { WeightTracker } from './WeightTracker'
 import { CalendarSwap } from './CalendarSwap'
+import { HolidayPlanner } from './HolidayPlanner'
 import { SavedWorkoutLibrary } from './SavedWorkoutLibrary'
 import type { SavedWorkout } from './savedWorkouts'
 import { nutritionSummary } from './nutrition'
 import Nutrition from './NutritionDiary'
-import { addDays, category, colorFor, dayDifference, formatDate, isISODate, PLAYLIST_URL, schedule, sessionKey, shortSession, strengthCard, todayIndex, videoById, videos } from './program'
+import { addDays, category, colorFor, dayDifference, formatDate, isISODate, isRequired, plannedSchedule, PLAYLIST_URL, scheduleIndex, sessionKey, shortSession, strengthCard, videoById, videos } from './program'
 import type { Video, Workout } from './program'
-import { BACKUP_LIMIT, createBackup, downloadText, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
+import { BACKUP_LIMIT, createBackup, downloadText, hasRecordedWorkout, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
 import type { AppState, WorkoutStatus } from './storage'
 import './App.css'
 
@@ -29,7 +30,7 @@ function isInstallEvent(event: Event): event is InstallEvent {
   return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event
 }
 
-function Today({ day, state, commit, play, today, previous, next, goToday, timer, openNutrition }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void; timer: RestTimer; openNutrition: () => void }) {
+function Today({ day, state, commit, play, today, previous, next, goToday, timer, openNutrition, openHolidays }: { day: Workout; state: AppState; commit: Commit; play: (video: Video) => void; today: string; previous?: () => void; next?: () => void; goToday: () => void; timer: RestTimer; openNutrition: () => void; openHolidays: () => void }) {
   const key = sessionKey(state.startDate, day.day)
   const session = state.sessions[key] ?? { sets: {} }
   const status = workoutStatus(session)
@@ -38,8 +39,9 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
   const rest = day.ids.length === 0
   const isToday = day.date === today
   const before = dayDifference(today, state.startDate) > 0
-  const finished = dayDifference(state.startDate, today) > 83
-  const weekDays = schedule(state.startDate, state.calendar?.[state.startDate]).filter((entry) => entry.training_week === day.training_week)
+  const current = plannedSchedule(state)
+  const finished = today > current[current.length - 1].date
+  const weekDays = current.filter((entry) => entry.training_week === day.training_week)
   const originalDate = addDays(state.startDate, day.day - 1)
   const moved = originalDate !== day.date
   const completedThisWeek = weekDays.filter((entry) => !entry.optional && entry.ids.length && workoutStatus(state.sessions[sessionKey(state.startDate, entry.day)]) === 'complete').length
@@ -51,13 +53,15 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
     commit({ ...state, sessions: { ...state.sessions, [key]: updated } })
   }
   return <>
-    <div className="page-heading"><div><p className="eyebrow">{isToday ? formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' }) : before ? 'Your programme starts soon' : finished ? 'Your 84 days, ready to revisit' : 'Workout preview'}</p><h1>{isToday ? 'Make time for you.' : before ? 'Your next chapter.' : shortSession(day)}</h1><p className="subtitle">{isToday ? 'A little stronger. One session at a time.' : before ? `Starts ${formatDate(state.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. No catching up needed.` : 'Browse freely. Your plan stays in calendar order.'}</p></div><div className="heading-stamp"><Sparkles size={25} /><span>YOUR<br />OWN PACE</span></div></div>
+    <div className="page-heading"><div><p className="eyebrow">{isToday ? formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' }) : before ? 'Your programme starts soon' : finished ? 'Your programme, ready to revisit' : 'Workout preview'}</p><h1>{isToday ? 'Make time for you.' : before ? 'Your next chapter.' : shortSession(day)}</h1><p className="subtitle">{isToday ? 'A little stronger. One session at a time.' : before ? `Starts ${formatDate(state.startDate, { weekday: 'long', day: 'numeric', month: 'long' })}. No catching up needed.` : 'Browse freely. Your plan stays in calendar order.'}</p></div><div className="heading-stamp"><Sparkles size={25} /><span>YOUR<br />OWN PACE</span></div></div>
     <WeightTracker state={state} commit={commit} today={today} />
     <div className="nutrition-shortcut"><span><Utensils size={17} /> Food diary for {formatDate(today)}</span><button className="button secondary" onClick={openNutrition}>Track nutrition <ArrowRight size={16} /></button></div>
+    {isRequired(day) && !hasRecordedWorkout(state.sessions[key]) && <div className="calendar-quick-action"><button className="button secondary" onClick={openHolidays}><CalendarDays size={17} /> Unavailable for this workout?</button></div>}
+    {state.flexible?.[state.startDate] && <p className="callout flexible-workout-note">{state.flexible[state.startDate].unavailable.includes(day.date) ? 'This date is marked unavailable. Its recorded workout history is preserved; no retry or extra workout is required.' : 'Flexible dates are active. Training-week numbers follow the original workouts, not elapsed calendar weeks. After a break, choose weights by readiness, not by the date.'}</p>}
     <section className={`hero-card ${colorFor(day)}`}>
       <div className="hero-top"><span className="hero-tag"><span className="live-dot" /> {day.optional ? 'OPTIONAL SESSION' : rest ? 'RECOVERY COUNTS TOO' : isToday ? "TODAY'S FOCUS" : 'PLANNED SESSION'}</span><span className="hero-day">{moved ? 'SESSION' : 'DAY'} {String(day.day).padStart(2, '0')} / 84</span></div>
       <div className="hero-body"><div><p className="hero-week">Training week {day.training_week} &middot; {day.phase}{moved && <> &middot; moved from {formatDate(originalDate)}</>}</p><h2>{shortSession(day)}</h2><p>{rest ? 'Let recovery do its work. No make-up workouts, core requirement or step quota today.' : day.weekday === 'Monday' ? 'Strong legs, grounded core. This session keeps upper-body work light; preserve recovery around your upper-body day.' : day.weekday === 'Wednesday' ? 'Build your foundation. Controlled hinges, squats and glute work.' : day.weekday === 'Tuesday' ? 'Build strength through your back, shoulders, chest and arms.' : day.weekday === 'Thursday' ? 'Create space to move. Gentle mobility, steady breath and core control.' : day.optional ? 'A gentle invitation, never another obligation. Rest is equally valid.' : 'Find a comfortable rhythm. Low impact, no weights, no punishment.'}</p><div className="hero-metrics">{!rest && <><span><Clock3 size={16} /> {day.minutes.replace(' (optional)', '')} min</span><span><Target size={16} /> RPE {day.rpe}</span></>}<span><CalendarDays size={16} /> {formatDate(day.date)}</span></div></div><div className="hero-symbol" aria-hidden="true">{rest ? <Leaf /> : day.weekday === 'Thursday' || day.optional ? <Heart /> : day.weekday === 'Friday' ? <Activity /> : <Dumbbell />}</div></div>
-      <div className="hero-bottom"><span>{done ? <><CheckCircle2 size={17} /> Session completed</> : rest ? <><Leaf size={17} /> No workout required</> : <><CircleDashed size={17} /> {completedThisWeek} of 5 required sessions this week</>}</span>{mainVideo && <button className="button lime" onClick={() => play(mainVideo)}><span>Start session</span><ArrowUpRight size={18} /></button>}</div>
+      <div className="hero-bottom"><span>{done ? <><CheckCircle2 size={17} /> Session completed</> : rest ? <><Leaf size={17} /> No workout required</> : <><CircleDashed size={17} /> {completedThisWeek} of 5 required sessions {state.flexible?.[state.startDate] ? 'in this training block' : 'this week'}</>}</span>{mainVideo && <button className="button lime" onClick={() => play(mainVideo)}><span>Start session</span><ArrowUpRight size={18} /></button>}</div>
     </section>
     <div className="day-navigation"><button className="icon-button" disabled={!previous} onClick={previous} aria-label="Previous workout day"><ChevronLeft size={20} /></button><span><strong>{formatDate(day.date, { weekday: 'long' })}</strong><small>{formatDate(day.date, { day: 'numeric', month: 'long' })}</small></span><button className="text-button" onClick={goToday}>Today</button><button className="icon-button" disabled={!next} onClick={next} aria-label="Next workout day"><ChevronRight size={20} /></button></div>
     {!rest && <WorkoutMode day={day} exercises={exercises} mainVideo={mainVideo} state={state} commit={commit} play={play} timer={timer} />}
@@ -77,21 +81,22 @@ function Today({ day, state, commit, play, today, previous, next, goToday, timer
         {status === 'rest' && <p className="fine-print">Rest recorded. It does not count toward completed workout sessions. Resume the next calendar day; no doubling up.</p>}
       </section>
     </div><aside>
-      <div className="panel weekly-focus"><span className="eyebrow"><TrendingUp size={14} /> THIS WEEK'S INTENTION</span><h3>{day.weekly_focus}</h3><p>{day.progression}</p>{[4, 8].includes(day.training_week) && <span className="tag recovery">Deload week: less is the plan</span>}<details><summary>How to progress</summary><p>Build from the bottom of the rep range. When every set reaches the top with at least two clean reps left on two comparable exposures, increase the smallest safe load and return to the bottom. Do not increase load when technique deteriorates or pain occurs.</p><p>Monday's light upper sets do not qualify a Tuesday load increase. Tube labels do not equal actual resistance; use only rated, secure anchors.</p></details></div>
+      <div className="panel weekly-focus"><span className="eyebrow"><TrendingUp size={14} /> {state.flexible?.[state.startDate] ? "THIS TRAINING BLOCK'S INTENTION" : "THIS WEEK'S INTENTION"}</span><h3>{day.weekly_focus}</h3><p>{day.progression}</p>{[4, 8].includes(day.training_week) && <span className="tag recovery">Deload week: less is the plan</span>}<details><summary>How to progress</summary><p>Build from the bottom of the rep range. When every set reaches the top with at least two clean reps left on two comparable exposures, increase the smallest safe load and return to the bottom. Do not increase load when technique deteriorates or pain occurs.</p><p>The full-body session's light upper sets do not qualify an upper-body strength load increase. Tube labels do not equal actual resistance; use only rated, secure anchors.</p></details></div>
       <div className="panel checkin-card"><div className="section-heading"><h3>Small habits, big picture.</h3><LockKeyhole size={17} /></div><p className="small muted">Private check-in for {formatDate(day.date)}.</p><DailyForm key={`${day.date}-${state.startDate}`} date={day.date} value={state.daily[day.date] ?? {}} mealProtein={state.nutrition?.[day.date]?.length ? nutritionSummary(state, day.date).protein : undefined} save={(value) => commit({ ...state, daily: { ...state.daily, [day.date]: value } })} /></div>
     </aside></div>
   </>
 }
 
-function Plan({ days, state, choose, today, commit }: { days: Workout[]; state: AppState; choose: (index: number) => void; today: string; commit: Commit }) {
-  const [week, setWeek] = useState(days[todayIndex(state.startDate, today)].training_week)
+function Plan({ days, state, choose, today, commit, holidayDate }: { days: Workout[]; state: AppState; choose: (index: number) => void; today: string; commit: Commit; holidayDate?: string }) {
+  const [week, setWeek] = useState(days[scheduleIndex(days, today)].training_week)
   const selected = days.filter((day) => day.training_week === week)
   return <>
-    <div className="page-heading"><div><p className="eyebrow">YOUR 12-WEEK ROADMAP</p><h1>Consistency, by design.</h1><p className="subtitle">Three phases. Clear recovery. No morning guesswork.</p></div><CalendarDays className="page-icon" /></div>
+    <div className="page-heading"><div><p className="eyebrow">{state.flexible?.[state.startDate] ? 'YOUR FLEXIBLE TRAINING ROADMAP' : 'YOUR 12-WEEK ROADMAP'}</p><h1>Consistency, by design.</h1><p className="subtitle">Three phases. Clear recovery. No morning guesswork.</p></div><CalendarDays className="page-icon" /></div>
+    <HolidayPlanner key={state.startDate} state={state} commit={commit} today={today} initialDate={holidayDate} />
     <CalendarSwap days={days} state={state} commit={commit} today={today} />
     <div className="phase-strip">{['Foundation', 'Progressive overload', 'Strength & definition'].map((name, index) => <button key={name} onClick={() => setWeek(index * 4 + 1)} className={Math.floor((week - 1) / 4) === index ? 'active' : ''}><small>WEEKS {index * 4 + 1}-{index * 4 + 4}</small><strong>{name}</strong></button>)}</div>
     <div className="week-tabs" aria-label="Training week">{Array.from({ length: 12 }, (_, i) => <button key={i} className={week === i + 1 ? 'active' : ''} aria-pressed={week === i + 1} onClick={() => setWeek(i + 1)}>{i + 1}</button>)}</div>
-    <div className="section-heading"><h2>Training week {week} <span className="muted">/ {selected[0].weekly_focus}</span></h2><span className="small muted">{formatDate(selected[0].date)} - {formatDate(selected[6].date)}</span></div>
+    <div className="section-heading"><h2>Training week {week} <span className="muted">/ {selected[0].weekly_focus}</span></h2><span className="small muted">{formatDate(selected[0].date)} - {formatDate(selected[selected.length - 1].date)}</span></div>
     <div className="plan-list">{selected.map((day) => {
       const status = workoutStatus(state.sessions[sessionKey(state.startDate, day.day)])
       const done = status === 'complete'
@@ -102,7 +107,7 @@ function Plan({ days, state, choose, today, commit }: { days: Workout[]; state: 
         <span className="plan-info"><span className="eyebrow">{moved ? 'SESSION' : 'DAY'} {day.day}{day.date === today ? ' / TODAY' : ''}</span><strong>{shortSession(day)}</strong><small>{day.ids.length ? `${day.minutes} min` : 'Complete rest'}{day.optional ? ' - not compulsory' : ''}{status ? ` / ${statusLabel(status)}` : ''}{moved ? ` / moved from ${formatDate(addDays(state.startDate, day.day - 1))}` : ''}</small></span><ChevronRight size={18} />
       </button>
     })}</div>
-    <div className="panel quiet-note"><ShieldCheck /><p>{state.calendar?.[state.startDate] ? 'Custom dates are active. Session prescriptions and training-week groups stay attached to their original workouts. Preserve recovery between hard sessions; do not double up to catch up.' : "Monday's upper work is light; Tuesday is the hard upper day. Saturday is optional, Sunday is off. Missed a day? Resume the calendar without doubling up."}</p></div>
+    <div className="panel quiet-note"><ShieldCheck /><p>{state.flexible?.[state.startDate] ? 'Holiday Mode keeps original training blocks and prescriptions. Dates without a scheduled workout are recovery or unavailable days, not missed sessions. Sunday stays rest; Saturday can hold catch-up without a compulsory sixth session.' : state.calendar?.[state.startDate] ? 'Custom dates are active. Session prescriptions and training-week groups stay attached to their original workouts. Preserve recovery between hard sessions; do not double up to catch up.' : "Monday's upper work is light; Tuesday is the hard upper day. Saturday is optional, Sunday is off. Missed a day? Resume the calendar without doubling up."}</p></div>
   </>
 }
 
@@ -151,6 +156,18 @@ function Progress({ state, days, today, commit }: { state: AppState; days: Worko
   </>
 }
 
+function FlexibleDay({ state, commit, today, days, choose, openNutrition, openHolidays }: { state: AppState; commit: Commit; today: string; days: Workout[]; choose: (index: number) => void; openNutrition: () => void; openHolidays: () => void }) {
+  const unavailable = state.flexible?.[state.startDate]?.unavailable.includes(today)
+  const next = days.find((day) => day.date > today && isRequired(day))
+  return <>
+    <div className="page-heading"><div><p className="eyebrow">{formatDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p><h1>{unavailable ? 'Life has a place in your plan.' : 'Room to recover.'}</h1><p className="subtitle">{unavailable ? 'Unavailable today. Your pending workouts have their own dates.' : 'No workout is scheduled today. Nothing needs making up today.'}</p></div><Leaf className="page-icon" /></div>
+    <section className="panel rest-panel" aria-label="Flexible rest day"><Leaf size={32} /><h2>{unavailable ? 'Unavailable day' : 'Recovery day'}</h2><p>No extra workout, punishment or food compensation required.</p>{next ? <><p className="callout">Next planned workout: <strong>{shortSession(next)}</strong> on {formatDate(next.date, { weekday: 'long', day: 'numeric', month: 'short' })}.</p><button className="button secondary" onClick={() => choose(days.indexOf(next))}>View next workout</button></> : <p>No future required workout is scheduled. Review your programme and recorded progress.</p>}<button className="text-button" onClick={openHolidays}>Manage holidays and plan</button></section>
+    <WeightTracker state={state} commit={commit} today={today} />
+    <button className="button secondary" onClick={openNutrition}><Utensils size={17} /> Track nutrition</button>
+    <section className="panel checkin-card"><h2>Your private check-in</h2><DailyForm key={today} date={today} value={state.daily[today] ?? {}} mealProtein={state.nutrition?.[today]?.length ? nutritionSummary(state, today).protein : undefined} save={(value) => commit({ ...state, daily: { ...state.daily, [today]: value } })} /></section>
+  </>
+}
+
 function App() {
   const { state, error, blocked, raw, commit, reset } = useAppStorage()
   const today = useLocalDate()
@@ -161,9 +178,10 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
   }, [dark])
-  const days = schedule(state.startDate, state.calendar?.[state.startDate])
+  const days = plannedSchedule(state)
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
+  const [holidayDate, setHolidayDate] = useState<string | undefined>()
   const [video, setVideo] = useState<Video | SavedWorkout | null>(null)
   const [settings, setSettings] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState('')
@@ -179,10 +197,12 @@ function App() {
     window.addEventListener('beforeinstallprompt', listener)
     return () => window.removeEventListener('beforeinstallprompt', listener)
   }, [])
-  const index = selected ?? todayIndex(state.startDate, today)
+  const index = selected === null ? scheduleIndex(days, today) : Math.min(selected, days.length - 1)
   const day = days[index]
+  const flexibleRest = Boolean(state.flexible?.[state.startDate] && selected === null && day.date !== today)
   function chooseDay(next: number) { setSelected(next); setTab('Today'); window.scrollTo({ top: 0, behavior: 'instant' }) }
-  function navigate(next: Tab) { setTab(next); if (next === 'Today') setSelected(null); window.scrollTo({ top: 0, behavior: 'instant' }) }
+  function navigate(next: Tab) { setTab(next); setHolidayDate(undefined); if (next === 'Today') setSelected(null); window.scrollTo({ top: 0, behavior: 'instant' }) }
+  function openHolidays(date: string) { navigate('Plan'); setHolidayDate(date) }
   function changeStart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = new FormData(event.currentTarget).get('startDate')
@@ -206,16 +226,16 @@ function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><button className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => commit({ ...state, theme: dark ? 'light' : 'dark' })}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
-    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>84 DAYS &middot; ONE STRONGER YOU</span></nav>
+    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>{state.flexible?.[state.startDate] ? 'YOUR PACE' : '84 DAYS'} &middot; ONE STRONGER YOU</span></nav>
     <main id="main">
       {!online && <div className="status-banner"><WifiOff size={17} /><span>Offline: plan and logs available. YouTube playback needs internet.</span></div>}
       {error && <div role="alert" className="status-banner error"><Info size={19} /><span>{error} <button className="text-button" onClick={() => setSettings(true)}>Open Settings</button></span></div>}
       {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
       {offlineReady && <div className="status-banner good offline-ready-notice" role="status"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
-      {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
-      {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} />}
-      {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} />}
+      {(tab !== 'Today' || !day.ids.length || flexibleRest) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
+      {tab === 'Today' && (flexibleRest ? <FlexibleDay key={`${state.startDate}/${today}/${dataRevision}`} state={state} commit={commit} today={today} days={days} choose={chooseDay} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(today)} /> : <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < days.length - 1 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(day.date)} />)}
+      {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} holidayDate={holidayDate} />}
       {tab === 'Library' && <VideoLibrary key={dataRevision} state={state} commit={commit} play={setVideo} />}
       {tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
       {tab === 'Nutrition' && <Nutrition key={dataRevision} state={state} commit={commit} today={today} />}

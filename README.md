@@ -32,6 +32,9 @@ npm exec --yes --package=npm@11 -- npm ci
 - Reviewable day swaps with adjacent hard-session recovery warnings, explicit
   confirmation before moving recorded history, and an original-date reset.
   Logs follow their original session IDs; daily check-ins never move.
+- Holiday Mode with unavailable dates and reviewable pending-workout replanning.
+  Monday-Saturday slots, Sunday rest and a five-required-session calendar-week
+  cap allow catch-up without a compulsory sixth session. The finish can extend.
 - Forty verified individual videos, in-session playback order and a searchable library.
 - A separate **My saved workouts** library for personal YouTube video links,
   with your own names/notes, search, editing, confirmed removal and playback.
@@ -131,6 +134,49 @@ phase/deload prescriptions and exercise targets move with their sessions.
 Week selectors and summaries therefore represent original training-week
 groups, not necessarily consecutive calendar weeks after custom swaps.
 Recovery warnings are a basic check, not a medical assessment or guarantee.
+
+## Holiday Mode and missed workouts
+
+Use **Plan > Holiday Mode**, or **Unavailable for this workout?** on an
+unrecorded required workout. Add a single unavailable day or an inclusive date
+range, then **Review flexible plan** and **Confirm flexible plan**. Nothing
+changes until confirmation. Remove ranges and review again to change a saved
+holiday; **Reload saved holidays** discards only unsaved holiday edits.
+
+The queue retains all unrecorded required workouts, including overdue ones,
+in their current planned order. It never schedules them before today or their
+original/manual-plan date. A missing log is not proof of missing training:
+review the overdue count and record what actually happened before replanning.
+Recorded Complete, Not done, Rest day, session notes and nonempty set values
+pin that workout to its existing date. They are never automatically retried,
+deleted or moved, even if a holiday range includes them. Merely viewing a guide
+step does not pin an otherwise unrecorded workout. Daily health/nutrition logs,
+saved meals, videos and exercise prescriptions are kept unchanged.
+
+New placements use Monday-Saturday, never Sunday, with at most five required
+sessions per Monday-Sunday calendar week. Recorded slots count toward that
+cap. Demanding upper/lower sessions get a calendar recovery day between the
+same hard group; the full-body workout's upper work remains light. This is a
+basic date rule, not guaranteed 48-hour recovery or medical clearance. Existing
+recorded conflicts are preserved rather than rewritten. After a longer break,
+ease back according to readiness; calendar time never earns a weight increase.
+
+Training-week numbers and deloads remain original programme blocks, not elapsed
+calendar weeks. The planned finish can extend beyond 84 calendar days.
+Optional/rest session dates can be released for unavailable/catch-up days;
+their videos remain in the Library. Dates without a scheduled session are
+recovery/unavailable days and still allow dated check-ins and nutrition logs.
+Future gaps are visible through unavailable ranges and the proposed date table;
+the training-week list shows assigned sessions, not every intervening date.
+
+Manual swaps remain available between assigned dates, with Holiday Mode's
+recorded-date, Sunday, unavailable-date, weekly-cap and recovery protections.
+The original-date reset is disabled while a flexible plan is active; remove
+holidays and review a new plan instead of rewriting history.
+Date overrides and holiday dates are included in validated backups and work
+offline. Older backups remain accepted. Input limits are 365 consecutive
+dates per range, 3,650 unavailable dates per programme and 10,000 planning-day
+search steps; exceeding them produces an explicit error without saving.
 
 ## Install on phones
 

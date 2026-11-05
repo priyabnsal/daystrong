@@ -143,6 +143,16 @@ main { padding-top: 34px; }
 .weight-history-row { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding: 9px 0; font-size: 12px; }
 .weight-history-row > span { flex: 1; }
 .calendar-swap summary { display: flex; align-items: center; gap: 9px; font-weight: 600; min-height: 34px; }
+.holiday-planner .section-heading, .holiday-planner .section-heading h2 { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.holiday-date-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin: 18px 0; }
+.holiday-ranges { display: grid; gap: 10px; margin-bottom: 16px; }
+.holiday-ranges > div { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; font-size: 12px; }
+.holiday-ranges > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.holiday-preview { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 20px; }
+.holiday-preview p { font-size: 12px; margin: 12px 0; }
+.holiday-preview > .button { margin-top: 16px; }
+.calendar-quick-action, .flexible-workout-note { margin-bottom: 20px; }
+.rest-panel > .button { margin-top: 16px; }
 .calendar-swap .section-intro { margin: 14px 0; }
 .calendar-swap-form { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; }
 .calendar-swap-form .button { min-height: 46px; }
@@ -434,6 +444,7 @@ main { padding-top: 34px; }
   .nutrition-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .nutrition-totals dd { font-size: 19px; }
   .calendar-swap-form { grid-template-columns: minmax(0, 1fr); }
+  .holiday-date-form { grid-template-columns: minmax(0, 1fr); }
   .day-navigation { margin: 14px 0 25px; }
   .day-navigation strong { font-size: 11px; }
   .day-navigation small { font-size: 10px; }

@@ -1,4 +1,5 @@
 import source from './data/program.json'
+import type { AppState } from './storage'
 
 export type Workout = (typeof source.days)[number]
 export type Video = (typeof source.catalogue)[number]
@@ -36,10 +37,15 @@ export function isCalendarOrder(order: number[]): boolean {
   return order.length === 84 && new Set(order).size === 84 && order.every((day) => Number.isInteger(day) && day >= 1 && day <= 84)
 }
 
-export function schedule(start: string, order?: number[]): Workout[] {
+export function isSessionDates(dates: (string | null)[]): boolean {
+  const assigned = dates.filter((date) => date !== null)
+  return dates.length === 84 && assigned.every(isISODate) && new Set(assigned).size === assigned.length
+}
+
+export function schedule(start: string, order?: number[], dates?: (string | null)[]): Workout[] {
   if (!isISODate(start)) throw new Error('Choose a valid start date.')
   if (order && !isCalendarOrder(order)) throw new Error('Calendar must contain each of the 84 sessions exactly once.')
-  return Array.from({ length: 84 }, (_, index) => {
+  const days = Array.from({ length: 84 }, (_, index) => {
     const date = addDays(start, index)
     const original = order ? order[index] - 1 : index
     const originalDate = addDays(start, original)
@@ -50,6 +56,38 @@ export function schedule(start: string, order?: number[]): Workout[] {
     if (!template) throw new Error(`Missing workout for week ${week}, ${weekday}.`)
     return { ...template, day: original + 1, date }
   })
+  if (!dates) return days
+  if (!validSessionDates(start, dates)) throw new Error('Flexible dates must keep every required session once, on unique dates on or after the programme start.')
+  return days.flatMap((day) => {
+    const date = dates[day.day - 1]
+    return date === null ? [] : [{ ...day, date }]
+  }).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function validSessionDates(start: string, dates: (string | null)[]): boolean {
+  if (!isISODate(start) || !isSessionDates(dates)) return false
+  return schedule(start).every((day) => {
+    const date = dates[day.day - 1]
+    return date === null ? !isRequired(day) : date >= start
+  })
+}
+
+export function plannedSchedule(state: AppState): Workout[] {
+  return schedule(state.startDate, state.calendar?.[state.startDate], state.flexible?.[state.startDate]?.dates)
+}
+
+export function scheduleIndex(days: Workout[], date: string): number {
+  const index = days.findIndex((day) => day.date >= date)
+  return index < 0 ? days.length - 1 : index
+}
+
+export function isRequired(day: Workout): boolean {
+  return !day.optional && day.ids.length > 0
+}
+
+export function hardGroup(day: Workout): 'lower' | 'upper' | undefined {
+  if (day.weekday === 'Monday' || day.weekday === 'Wednesday') return 'lower'
+  if (day.weekday === 'Tuesday') return 'upper'
 }
 
 export function todayIndex(start: string, today: string): number {
