@@ -59,12 +59,12 @@ export function WeightTracker({ state, commit, today, graph = false }: { state: 
         <svg className="weight-chart detailed-weight-chart" viewBox="0 0 600 240" role="img" aria-label="Daily weight and seven-day moving average in kilograms, plotted by measurement date">
           {[0, 1, 2, 3, 4].map((tick) => {
             const weight = bottom + (top - bottom) * tick / 4
-            return <g key={tick}><path d={`M55 ${y(weight)}H580`} stroke="#e0e6d9" /><text x="47" y={y(weight) + 4} textAnchor="end">{weight.toFixed(1)}</text></g>
+            return <g key={tick}><path d={`M55 ${y(weight)}H580`} stroke="var(--line)" /><text x="47" y={y(weight) + 4} textAnchor="end">{weight.toFixed(1)}</text></g>
           })}
           <text x="14" y="12">kg</text>
-          <polyline points={readings.map((entry) => `${x(entry.date)},${y(entry.weight)}`).join(' ')} fill="none" stroke="#39775c" strokeWidth="2.5" />
-          <polyline points={readings.map((entry) => `${x(entry.date)},${y(entry.average)}`).join(' ')} fill="none" stroke="#967139" strokeWidth="2.5" strokeDasharray="7 5" />
-          {readings.length <= 100 && readings.map((entry) => <circle key={entry.date} cx={x(entry.date)} cy={y(entry.weight)} r="4" fill="#39775c"><title>{formatDate(entry.date)}: {entry.weight} kg; seven-day trend {entry.average.toFixed(1)} kg</title></circle>)}
+          <polyline points={readings.map((entry) => `${x(entry.date)},${y(entry.weight)}`).join(' ')} fill="none" stroke="var(--chart)" strokeWidth="2.5" />
+          <polyline points={readings.map((entry) => `${x(entry.date)},${y(entry.average)}`).join(' ')} fill="none" stroke="var(--chart-trend)" strokeWidth="2.5" strokeDasharray="7 5" />
+          {readings.length <= 100 && readings.map((entry) => <circle key={entry.date} cx={x(entry.date)} cy={y(entry.weight)} r="4" fill="var(--chart)"><title>{formatDate(entry.date)}: {entry.weight} kg; seven-day trend {entry.average.toFixed(1)} kg</title></circle>)}
           <text x="55" y="224">{formatDate(start)}</text><text x="580" y="224" textAnchor="end">{formatDate(today)}</text>
         </svg>
         <div className="chart-legend"><span>Solid green: daily reading</span><span>Dashed brown: seven-day trend</span></div>

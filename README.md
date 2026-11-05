@@ -25,6 +25,8 @@ npm exec --yes --package=npm@11 -- npm ci
 
 ## Features
 
+- Light, dark and system appearance, with a quick header switch and a backed-up
+  preference. Larger mobile navigation, date controls and filter touch targets.
 - Device-local Today view and a reschedulable 84-day calendar.
 - Weekday split preserved when the start date changes; planned deloads retained.
 - Reviewable day swaps with adjacent hard-session recovery warnings, explicit
@@ -56,6 +58,9 @@ npm exec --yes --package=npm@11 -- npm ci
   protein, carbs and fat totals, gram-based USDA portions, manual recipe/label
   entries, editing/removal, a seven-day protein graph and a full macro history.
   Unknown nutrients stay unknown; no calorie-restriction target is prescribed.
+- Reusable usual meals and ingredient-based recipes, with batch servings,
+  portion-scaled logging, search, editing and confirmed removal. Saving a recipe
+  does not log it as eaten; earlier logged snapshots never change with a recipe.
 - A dated weight editor on Today and Progress, with update/delete controls,
   7/30/84-day/all-time graphs and a seven-calendar-day moving-average trend.
   Graph spacing uses actual dates; missing days are not filled with zero.
@@ -98,6 +103,20 @@ known subtotals are still shown explicitly as partial. Saving other habits
 does not overwrite earlier protein-only values. Nutrition remains tied to
 actual dates when workouts are swapped or the programme start date changes.
 Food snapshots are included in validated JSON backups.
+
+Use **Save as usual meal** in the food editor to keep one repeatable portion,
+or **Add to recipe** for each ingredient in the entire batch. Include oils and
+sauces, then name the recipe and set the whole batch's serving count. The library
+logs the number of servings eaten on the selected diary date and meal slot.
+Each press adds a new entry; accidental duplicates can be removed in the diary.
+If an ingredient lacks a nutrient, that recipe nutrient remains unknown, not
+a complete subtotal. Recipe ingredients retain their USDA/label values.
+Editing ingredients means removing the old ingredient and adding its corrected
+portion through the food editor. Up to 100 meals/recipes and 50 ingredients per
+recipe are supported, within the existing 5 MB storage/backup limit.
+Recipes and the appearance preference are included in backups; older backups
+without these optional fields remain valid. No photo analysis or paid AI,
+database or backend service is used.
 
 Changing the start date creates a different workout-log namespace; old logs
 remain in backups and reappear if that original start date is restored.

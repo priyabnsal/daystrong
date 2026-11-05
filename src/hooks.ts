@@ -23,6 +23,17 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, onlineSnapshot)
 }
 
+const darkQuery = '(prefers-color-scheme: dark)'
+function subscribeAppearance(onChange: () => void): () => void {
+  const media = window.matchMedia(darkQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+const appearanceSnapshot = () => window.matchMedia(darkQuery).matches
+export function useSystemDark(): boolean {
+  return useSyncExternalStore(subscribeAppearance, appearanceSnapshot)
+}
+
 interface RestClock {
   duration: number
   remaining: number

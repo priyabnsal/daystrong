@@ -97,6 +97,7 @@ test('library embeds the selected video only after consent and has no horizontal
 test('offline reload retains the plan and all tracker choices', async ({ page, context }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Rest day', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Rest day', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
   await context.setOffline(true)
@@ -604,4 +605,138 @@ test('nutrition imports clear stale drafts and failed writes retain unsaved food
   await expect(page.getByRole('alert')).toContainText('Storage quota reached')
   await expect(page.getByLabel('Food or meal name', { exact: true })).toHaveValue('Keep my unsaved meal')
   expect((await readTracker(page)).nutrition?.['2026-11-05']).toHaveLength(1)
+})
+
+test('appearance follows the device, persists overrides and keeps mobile navigation usable', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('button', { name: 'Switch to light mode', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  expect((await readTracker(page)).theme).toBe('light')
+  await page.getByRole('button', { name: 'Settings and backup' }).click()
+  await page.getByRole('combobox', { name: 'Colour theme', exact: true }).selectOption('system')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('combobox', { name: 'Colour theme', exact: true }).selectOption('dark')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.setViewportSize({ width: 320, height: 740 })
+  for (const tab of ['Today', 'Plan', 'Library', 'Progress', 'Nutrition']) {
+    await navigate(page, tab)
+    const navigation = page.locator('nav:visible')
+    await expect(navigation.getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page')
+    const boxes = await navigation.getByRole('button').evaluateAll((buttons) => buttons.map((button) => {
+      const bounds = button.getBoundingClientRect()
+      return { width: bounds.width, height: bounds.height }
+    }))
+    expect(boxes.every((box) => box.width >= 44 && box.height >= 44)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await page.getByRole('button', { name: 'Settings and backup' }).click()
+  await expect(page.getByRole('combobox', { name: 'Colour theme' })).toHaveValue('dark')
+})
+
+test('usual meals and whole-batch recipes log scaled snapshots only when requested', async ({ page }) => {
+  await page.goto('/')
+  await navigate(page, 'Nutrition')
+  await page.getByRole('button', { name: 'Manual recipe or label', exact: true }).click()
+  await page.getByLabel('Food or meal name', { exact: true }).fill('Usual lunch')
+  await page.getByLabel('Portion eaten', { exact: true }).fill('1 bowl')
+  for (const [field, value] of [['Calories for portion (kcal)', '300'], ['Protein for portion (g)', '20'], ['Carbs for portion (g)', '40'], ['Fat for portion (g)', '8']]) {
+    await page.getByLabel(field, { exact: true }).fill(value)
+  }
+  await page.getByRole('button', { name: 'Save as usual meal', exact: true }).click()
+  expect((await readTracker(page)).nutrition).toBeUndefined()
+  const library = page.getByRole('region', { name: 'My saved meals and recipes', exact: true })
+  await library.getByLabel('Servings for Usual lunch', { exact: true }).fill('0.5')
+  await library.getByRole('button', { name: 'Log saved meal Usual lunch', exact: true }).click()
+  expect((await readTracker(page)).nutrition?.['2026-11-05'][0]).toMatchObject({ nutrients: { calories: 150, protein: 10, carbs: 20, fat: 4 } })
+  await library.getByRole('button', { name: 'Edit saved meal Usual lunch', exact: true }).click()
+  await library.getByLabel('Servings in the whole batch', { exact: true }).fill('2')
+  await library.getByRole('button', { name: 'Update saved recipe', exact: true }).click()
+  expect((await readTracker(page)).nutrition?.['2026-11-05'][0]).toMatchObject({ nutrients: { protein: 10 } })
+  page.once('dialog', (dialog) => dialog.accept())
+  await library.getByRole('button', { name: 'Remove saved meal Usual lunch', exact: true }).click()
+  expect((await readTracker(page)).nutrition?.['2026-11-05']).toHaveLength(1)
+
+  await page.getByRole('button', { name: 'Search USDA foods', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Search food database' }).fill('moong cooked without salt')
+  await page.getByRole('button', { name: 'Select food Mung beans, mature seeds, cooked, boiled, without salt', exact: true }).click()
+  await page.getByLabel('Edible portion (g)', { exact: true }).fill('200')
+  await page.getByRole('button', { name: 'Add to recipe', exact: true }).click()
+  await page.getByRole('button', { name: 'Manual recipe or label', exact: true }).click()
+  await page.getByLabel('Food or meal name', { exact: true }).fill('Oil for batch')
+  await page.getByLabel('Portion eaten', { exact: true }).fill('10 g')
+  for (const [field, value] of [['Calories for portion (kcal)', '90'], ['Protein for portion (g)', '0'], ['Carbs for portion (g)', '0'], ['Fat for portion (g)', '10']]) {
+    await page.getByLabel(field, { exact: true }).fill(value)
+  }
+  await page.getByRole('button', { name: 'Add to recipe', exact: true }).click()
+  await library.getByLabel('Saved meal or recipe name', { exact: true }).fill('Mung batch')
+  await library.getByLabel('Servings in the whole batch', { exact: true }).fill('4')
+  await library.getByRole('button', { name: 'Save recipe', exact: true }).click()
+  expect((await readTracker(page)).recipes?.[0]).toMatchObject({ name: 'Mung batch', servings: 4 })
+  expect((await readTracker(page)).recipes?.[0].ingredients).toHaveLength(2)
+  expect((await readTracker(page)).nutrition?.['2026-11-05']).toHaveLength(1)
+  await page.getByLabel('Food diary date', { exact: true }).fill('2026-11-04')
+  await library.getByLabel('Servings for Mung batch', { exact: true }).fill('2')
+  await library.getByLabel('Meal for Mung batch', { exact: true }).selectOption('dinner')
+  await library.getByRole('button', { name: 'Log saved meal Mung batch', exact: true }).click()
+  expect((await readTracker(page)).nutrition?.['2026-11-04'][0]).toMatchObject({ meal: 'dinner', nutrients: { calories: 150, protein: 7.02, carbs: 19.2, fat: 5.38 } })
+  await page.getByLabel('Food diary date', { exact: true }).fill('2026-11-06')
+  await library.getByRole('button', { name: 'Log saved meal Mung batch', exact: true }).click()
+  await expect(library.getByText('Choose today or a past food diary date before logging a saved meal.')).toBeVisible()
+  expect((await readTracker(page)).nutrition?.['2026-11-06']).toBeUndefined()
+})
+
+test('offline recipes preserve unknown nutrition, failed drafts and imported preferences', async ({ page, context }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('daystrong.state.v1')) localStorage.setItem('daystrong.state.v1', JSON.stringify({
+      schemaVersion: 1, startDate: '2026-11-05', sessions: {}, daily: { '2026-11-05': { protein: 108 } }, theme: 'dark',
+      recipes: [{
+        id: '33333333-3333-4333-8333-333333333333', name: 'Partial recipe', servings: 1,
+        ingredients: [
+          { id: '11111111-1111-4111-8111-111111111111', name: 'Known food', source: 'manual', meal: 'lunch', portion: '1 bowl', nutrients: { calories: 200, protein: 20 } },
+          { id: '22222222-2222-4222-8222-222222222222', name: 'Unknown protein', source: 'manual', meal: 'lunch', portion: '1 serving', nutrients: { calories: 0 } },
+        ],
+      }],
+    }))
+  })
+  await page.goto('/')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await context.setOffline(true)
+  await page.reload()
+  await navigate(page, 'Nutrition')
+  const library = page.getByRole('region', { name: 'My saved meals and recipes', exact: true })
+  await expect(library).toContainText('Those recipe nutrients remain unknown')
+  await library.getByRole('button', { name: 'Log saved meal Partial recipe', exact: true }).click()
+  expect((await readTracker(page)).nutrition?.['2026-11-05'][0]).toMatchObject({ nutrients: { calories: 200 } })
+  expect((await readTracker(page)).nutrition?.['2026-11-05'][0]).not.toHaveProperty('nutrients.protein')
+  await expect(page.getByRole('region', { name: 'Nutrition trends', exact: true })).toContainText('Average logged protein: -- from 0 recorded days')
+  const backup = await readTracker(page)
+  await library.getByRole('button', { name: 'Edit saved meal Partial recipe', exact: true }).click()
+  await library.getByLabel('Saved meal or recipe name', { exact: true }).fill('Keep unsaved recipe')
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('Storage quota reached') } })
+  await library.getByRole('button', { name: 'Update saved recipe', exact: true }).click()
+  await expect(library.getByText('Recipe not saved. See the storage message at the top.')).toBeVisible()
+  await expect(library.getByLabel('Saved meal or recipe name', { exact: true })).toHaveValue('Keep unsaved recipe')
+  expect((await readTracker(page)).recipes?.[0].name).toBe('Partial recipe')
+  await page.reload()
+  await navigate(page, 'Nutrition')
+  await library.getByRole('button', { name: 'Edit saved meal Partial recipe', exact: true }).click()
+  await library.getByLabel('Saved meal or recipe name', { exact: true }).fill('Draft to discard')
+  await page.getByRole('button', { name: 'Settings and backup' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'recipes-backup.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ app: 'DayStrong', exportedAt: '2026-11-05T12:00:00Z', state: backup })),
+  })
+  await expect(page.getByText('Backup imported. Data is saved on this device.')).toBeVisible()
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(library.getByLabel('Saved meal or recipe name', { exact: true })).toHaveCount(0)
+  expect((await readTracker(page)).recipes).toEqual(backup.recipes)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await context.setOffline(false)
 })

@@ -30,13 +30,20 @@ export const nutritionSchema = z.record(z.string().refine(isISODate), mealsSchem
 export type MealEntry = z.infer<typeof mealSchema>
 export type Nutrients = z.infer<typeof nutrientsSchema>
 
+export function formatNutrient(value: number | null | undefined, unit: string) {
+  return value === undefined || value === null ? '--' : `${value.toFixed(unit === 'kcal' ? 0 : 1)} ${unit}`
+}
+
 export function mealNutrients(entry: MealEntry): Nutrients {
   if (entry.source === 'manual') return entry.nutrients
   return Object.fromEntries(nutrientFields.map(({ key }) => [key, entry.per100g[key] === undefined ? undefined : entry.per100g[key] * entry.grams / 100]))
 }
 
 export function nutritionSummary(state: AppState, date: string) {
-  const meals = state.nutrition?.[date] ?? []
+  return summarizeMeals(state.nutrition?.[date] ?? [])
+}
+
+export function summarizeMeals(meals: MealEntry[]) {
   const values = meals.map(mealNutrients)
   function total(key: keyof Nutrients) {
     const recorded = values.flatMap((entry) => entry[key] === undefined ? [] : [entry[key]])

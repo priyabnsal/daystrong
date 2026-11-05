@@ -263,6 +263,21 @@ main { padding-top: 34px; }
 .saved-workout-note { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
 .saved-workout-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 .saved-workout-actions .text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.saved-meals .section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.saved-meals .section-heading { flex-wrap: wrap; }
+.recipe-search { display: block; margin-top: 18px; }
+.recipe-list { display: grid; gap: 16px; margin-top: 18px; }
+.recipe-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.recipe-card details { margin-top: 10px; font-size: 12px; }
+.recipe-card summary { min-height: 44px; display: flex; align-items: center; }
+.recipe-card ul { padding-left: 20px; line-height: 1.7; }
+.recipe-log-form { display: grid; gap: 14px; margin: 14px 0 8px; }
+.recipe-builder { display: grid; gap: 16px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 20px; }
+.recipe-ingredients { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.recipe-ingredients li { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--surface); border-radius: 10px; }
+.recipe-ingredients li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.recipe-ingredients strong, .recipe-ingredients small { display: block; font-size: 12px; }
+.recipe-ingredients small { margin-top: 6px; color: var(--muted); }
 .saved-workout-item .saved-workout-actions { margin-top: 10px; }
 .nutrition-shortcut { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; }
 .nutrition-shortcut > span { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #64715b; }
@@ -503,4 +518,46 @@ main { padding-top: 34px; }
   .stats-grid { gap: 6px; }
   .stat-card { padding-inline: 9px; }
   .progress-weeks { column-gap: 12px; }
+}
+
+.desktop-nav button.active { background: var(--surface); border-radius: 12px 12px 0 0; padding-inline: 14px; }
+.brand { min-height: 44px; }
+.offline-ready-notice { position: fixed; right: 24px; bottom: 24px; width: min(410px, calc(100% - 36px)); margin: 0; z-index: 30; box-shadow: 0 8px 25px #152b2926; pointer-events: none; }
+.offline-ready-notice .icon-button { min-width: 44px; height: 44px; pointer-events: auto; }
+.day-navigation .icon-button, .settings-button { min-width: 44px; width: 44px; height: 44px; }
+.week-tabs button { min-width: 44px; width: 44px; height: 44px; }
+.filter-tabs button, .calendar-swap summary, .weight-entry-actions .text-button { min-height: 44px; }
+.daily-form select, .daily-form textarea, .search-field input { font-size: 16px; }
+.checkbox { min-height: 44px; align-items: center; }
+
+:root[data-theme='dark'] :is(.privacy-badge, .desktop-nav button:not(.active), .desktop-nav > span, .eyebrow, .meta, .panel > p, .section-intro, .recipe-card > p, .food-result small, .nutrition-shortcut > span, .focus-next, .focus-prescription, .timer-status, .journal-note, .insight-metrics dt, .insight-metrics dd small, .recorded-bests small, .weight-summary dt, .weight-summary small, .chart-legend, .history-table-wrap caption, .exercise summary small, .exercise-body p, .exercise-meta, .set-header, .set-number, .workout-tracker > p, .tracker-summary, .weekly-focus p, .weekly-focus details, .page-footer, .plan-info > small, .date-block small, .quiet-note p, .playlist-link small, .stat-card > span, .stat-card > small, .stat-card strong small, .chart-labels, .empty-chart p, .progress-weeks > div > span, .progress-weeks small, .habit-list span, .journal-list summary small, .record-line span, .info-details, .settings-content section p, .privacy-note p) { color: var(--muted); }
+:root[data-theme='dark'] .fine-print { color: var(--muted) !important; }
+:root[data-theme='dark'] :is(.session-notes h3, .form-message, .history-table-wrap th, .habit-list strong, .record-line strong, .info-details summary, .nutrition-totals dt, .playlist-link, .privacy-note, .search-field) { color: var(--green); }
+:root[data-theme='dark'] :is(.callout, .focus-card, .rest-timer, .insight-metrics > div, .recorded-bests > div, .weight-summary > div, .swap-preview, .set-pill, .status-choices button, .status-tag, .weekly-focus, .rest-panel, .day-type, .quiet-note, .nutrition-totals > div, .playlist-link, .privacy-note, .mini-track) { background: var(--surface); border-color: var(--line); }
+:root[data-theme='dark'] :is(.callout, .set-pill, .status-choices button, .status-tag, .weekly-focus .eyebrow, .day-type) { color: var(--muted); }
+:root[data-theme='dark'] .button.secondary { background: var(--surface); border-color: var(--line); color: var(--green); }
+:root[data-theme='dark'] :is(.button.completed, .status-choices button.selected.complete, .status-tag.complete, .day-type.complete, .tag.recovery, .status-banner.good) { background: #2d472b; border-color: #6b8a57; color: #d2efb8; }
+:root[data-theme='dark'] :is(.status-choices button.selected.rest, .status-tag.rest, .day-type.mobility, .day-type.recovery, .status-banner) { background: #413a28; border-color: #8c7954; color: #ecd5a9; }
+:root[data-theme='dark'] :is(.status-choices button.selected.not-done, .status-tag.not-done, .day-type.not-done) { background: #343d35; border-color: #718170; color: #d2ddcf; }
+:root[data-theme='dark'] :is(.button.danger, .status-banner.error) { background: #452b25; border-color: #a57364; color: #ffccb7; }
+:root[data-theme='dark'] .day-type.cardio { background: #423d22; color: #e7d58a; }
+:root[data-theme='dark'] .plan-day.is-today { background: var(--surface); border-color: #8ba871; }
+:root[data-theme='dark'] :is(.filter-tabs button:not(.active), .phase-strip button:not(.active)) { color: var(--muted); }
+:root[data-theme='dark'] .timer-presets button[aria-pressed='true'] { color: #273824; }
+:root[data-theme='dark'] .empty-chart { color: var(--muted); background: repeating-linear-gradient(to bottom, transparent, transparent 39px, var(--line) 40px); }
+:root[data-theme='dark'] :is(.modal, .mobile-nav) { background: var(--paper); border-color: var(--line); }
+:root[data-theme='dark'] .mobile-nav button { color: var(--muted); }
+:root[data-theme='dark'] .mobile-nav button.active { background: var(--surface); color: var(--green); }
+:root[data-theme='dark'] :is(.weekly-focus details, .record-line, .playlist-link, .rest-timer, .timer-presets button) { border-color: var(--line); }
+:root[data-theme='dark'] .swap-preview ul { color: #ecd5a9; }
+.detailed-weight-chart text, .nutrition-chart text { fill: var(--muted); }
+
+@media (max-width: 650px) {
+  .privacy-badge { display: none; }
+  .offline-ready-notice { right: 18px; bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .mobile-nav button { min-height: 56px; font-size: 11px; gap: 7px; }
+  .mobile-nav button.active { box-shadow: inset 0 3px 0 var(--green); }
+  .filter-tabs button { font-size: 12px; }
+  .recipe-card { padding: 14px; }
+  .recipe-log-form .button { width: 100%; }
 }

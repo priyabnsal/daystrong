@@ -4,18 +4,17 @@ import { Check, Pencil, Search, Trash2, Utensils } from 'lucide-react'
 import type { Commit } from './components'
 import { loadFoodDatabase, searchFoods } from './foods'
 import type { Food, FoodDatabase } from './foods'
-import { mealNutrients, nutrientFields, nutritionSummary, proteinForDate, removeMeal, saveMeal } from './nutrition'
+import { formatNutrient as display, mealNutrients, mealSchema, nutrientFields, nutritionSummary, proteinForDate, removeMeal, saveMeal } from './nutrition'
 import type { MealEntry, Nutrients } from './nutrition'
 import { addDays, formatDate, isISODate } from './program'
 import type { AppState } from './storage'
+import { saveRecipe } from './recipes'
+import { SavedMealLibrary } from './SavedMealLibrary'
 
 const meals = [
   { value: 'breakfast', label: 'Breakfast' }, { value: 'lunch', label: 'Lunch' },
   { value: 'dinner', label: 'Dinner' }, { value: 'snack', label: 'Snack' },
 ] as const
-function display(value: number | null | undefined, unit: string) {
-  return value === undefined || value === null ? '--' : `${value.toFixed(unit === 'kcal' ? 0 : 1)} ${unit}`
-}
 
 function NutritionTrend({ state, date }: { state: AppState; date: string }) {
   const rows = Array.from({ length: 7 }, (_, index) => {
@@ -36,9 +35,9 @@ function NutritionTrend({ state, date }: { state: AppState; date: string }) {
     <p className="section-intro">Average logged protein: <strong>{display(average, 'g')}</strong> from {recorded.length} recorded {recorded.length === 1 ? 'day' : 'days'}. Your usual protein aim is 105-110 g; no calorie-restriction target is set.</p>
     <svg viewBox="0 0 600 220" className="nutrition-chart" role="img" aria-label="Seven-day logged protein in grams; missing or incomplete values are not zero">
       <text x="14" y="16">g protein</text>
-      {[0, max / 2, max].map((tick) => <g key={tick}><path d={`M48 ${175 - tick / max * 145}H590`} stroke="#e0e6d9" /><text x="40" y={179 - tick / max * 145} textAnchor="end">{tick.toFixed(0)}</text></g>)}
+      {[0, max / 2, max].map((tick) => <g key={tick}><path d={`M48 ${175 - tick / max * 145}H590`} stroke="var(--line)" /><text x="40" y={179 - tick / max * 145} textAnchor="end">{tick.toFixed(0)}</text></g>)}
       {rows.map((row, index) => <g key={row.date}>
-        {row.protein === undefined ? <text x={78 + index * 78} y="166" textAnchor="middle">--</text> : <rect x={58 + index * 78} y={175 - row.protein / max * 145} width="40" height={row.protein / max * 145} rx="3" fill="#39775c"><title>{formatDate(row.date)}: {row.protein.toFixed(1)} g protein</title></rect>}
+        {row.protein === undefined ? <text x={78 + index * 78} y="166" textAnchor="middle">--</text> : <rect x={58 + index * 78} y={175 - row.protein / max * 145} width="40" height={row.protein / max * 145} rx="3" fill="var(--chart)"><title>{formatDate(row.date)}: {row.protein.toFixed(1)} g protein</title></rect>}
         <text x={78 + index * 78} y="200" textAnchor="middle">{formatDate(row.date, { day: 'numeric', month: 'short' })}</text>
       </g>)}
     </svg>
@@ -62,6 +61,8 @@ export default function Nutrition({ state, commit, today }: { state: AppState; c
   const [grams, setGrams] = useState('100')
   const [revision, setRevision] = useState(0)
   const [message, setMessage] = useState('')
+  const [ingredients, setIngredients] = useState<MealEntry[]>([])
+  const recipesRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => {
@@ -85,7 +86,9 @@ export default function Nutrition({ state, commit, today }: { state: AppState; c
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!validDate || date > today) { setMessage('Choose today or a past food diary date.'); return }
+    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
+    const action = submitter instanceof HTMLButtonElement ? submitter.value : ''
+    if (action !== 'ingredient' && action !== 'template' && (!validDate || date > today)) { setMessage('Choose today or a past food diary date.'); return }
     const form = new FormData(event.currentTarget)
     const common = { id: editingId ?? draft?.id ?? crypto.randomUUID(), meal: form.get('meal'), notes: form.get('notes') || undefined }
     let entry: unknown
@@ -100,6 +103,24 @@ export default function Nutrition({ state, commit, today }: { state: AppState; c
       entry = { ...common, source: 'manual', name: form.get('name'), portion: form.get('portion'), nutrients }
     }
     try {
+      if (action === 'ingredient' || action === 'template') {
+        const parsed = mealSchema.safeParse(entry)
+        if (!parsed.success) throw new Error(`Check the ingredient: ${parsed.error.issues[0].message}`)
+        if (action === 'ingredient') {
+          if (ingredients.length >= 50) throw new Error('A recipe can hold up to 50 ingredients.')
+          setIngredients([...ingredients, parsed.data])
+          setMessage('Ingredient added to your recipe draft, not logged as eaten.')
+        } else {
+          if (!commit(saveRecipe(state, { id: crypto.randomUUID(), name: parsed.data.name, servings: 1, ingredients: [parsed.data] }))) {
+            setMessage('Usual meal not saved. See the storage message at the top.')
+            return
+          }
+          setMessage('Usual meal saved on this device, not logged as eaten.')
+        }
+        clearEditor()
+        window.requestAnimationFrame(() => recipesRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' }))
+        return
+      }
       if (commit(saveMeal(state, date, entry, editingId ?? undefined))) {
         setMessage(editingId ? 'Food entry updated on this device.' : 'Food entry saved on this device.')
         clearEditor()
@@ -130,6 +151,7 @@ export default function Nutrition({ state, commit, today }: { state: AppState; c
       <p className="fine-print">Totals cover recorded food only. Blank nutrients are unknown, not zero. Your usual protein aim is 105-110 g; calories are information, not a restriction or exercise-compensation target.</p>
       {state.daily[date]?.protein !== undefined && <p className="callout">Earlier protein-only check-in: {state.daily[date].protein} g. It is preserved and {entries.length ? 'not added to these food totals; it becomes the daily protein value again if all food entries are removed.' : 'used until you log food for this date.'}</p>}
     </section>}
+    <div ref={recipesRef}><SavedMealLibrary state={state} commit={commit} date={date} today={today} ingredients={ingredients} setIngredients={setIngredients} /></div>
     <section className="panel food-editor" ref={editorRef} aria-label="Add or edit food">
       <div className="section-heading"><h2>{editingId ? 'Edit food entry' : 'Add what you ate'}</h2></div>
       <div className="filter-tabs">{(['usda', 'manual'] as const).map((source) => <button key={source} aria-pressed={mode === source} className={mode === source ? 'active' : ''} onClick={() => { setMode(source); clearEditor(); setMessage('') }}>{source === 'usda' ? 'Search USDA foods' : 'Manual recipe or label'}</button>)}</div>
@@ -149,7 +171,7 @@ export default function Nutrition({ state, commit, today }: { state: AppState; c
         {(mode === 'manual' || draft?.source === 'usda') && <>
           <label><span>Meal</span><select name="meal" defaultValue={draft?.meal ?? 'snack'}>{meals.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label><span>Food notes (optional)</span><textarea name="notes" maxLength={2000} rows={2} defaultValue={draft?.notes ?? ''} /></label>
-          <div className="saved-workout-actions"><button className="button primary" type="submit"><Check size={16} /> {editingId ? 'Update food entry' : 'Save food entry'}</button>{editingId && <button className="button secondary" type="button" onClick={() => { clearEditor(); setMessage('Food edit cancelled. Nothing changed.') }}>Cancel food edit</button>}</div>
+          <div className="saved-workout-actions"><button className="button primary" type="submit"><Check size={16} /> {editingId ? 'Update food entry' : 'Save food entry'}</button>{!editingId && <><button className="button secondary" type="submit" value="template">Save as usual meal</button><button className="button secondary" type="submit" value="ingredient">Add to recipe</button></>}{editingId && <button className="button secondary" type="button" onClick={() => { clearEditor(); setMessage('Food edit cancelled. Nothing changed.') }}>Cancel food edit</button>}</div>
         </>}
       </form>
     </section>

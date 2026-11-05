@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock3, Dumbbell, Flame, Heart, House, Info, Leaf, Library, LockKeyhole, MoreHorizontal, RotateCcw, Search, Settings2, ShieldCheck, Sparkles, Target, TrendingUp, Upload, Utensils, WifiOff, Zap } from 'lucide-react'
+import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Clock3, Dumbbell, Flame, Heart, House, Info, Leaf, Library, LockKeyhole, Moon, MoreHorizontal, RotateCcw, Search, Settings2, ShieldCheck, Sparkles, Sun, Target, TrendingUp, Upload, Utensils, WifiOff, Zap } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { DailyForm, ExerciseLog, Modal, VideoCard, VideoPlayer } from './components'
 import type { Commit } from './components'
-import { useAppStorage, useLocalDate, useOnline, useRestTimer } from './hooks'
+import { useAppStorage, useLocalDate, useOnline, useRestTimer, useSystemDark } from './hooks'
 import type { RestTimer } from './hooks'
 import { SessionNotes, WorkoutMode } from './WorkoutMode'
 import { ProgressInsights } from './ProgressInsights'
@@ -156,6 +156,11 @@ function App() {
   const today = useLocalDate()
   const online = useOnline()
   const timer = useRestTimer()
+  const systemDark = useSystemDark()
+  const dark = state.theme === 'dark' || (state.theme !== 'light' && systemDark)
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
   const days = schedule(state.startDate, state.calendar?.[state.startDate])
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
@@ -200,14 +205,14 @@ function App() {
   const tabs = [{ name: 'Today' as const, icon: House }, { name: 'Plan' as const, icon: CalendarDays }, { name: 'Library' as const, icon: Library }, { name: 'Progress' as const, icon: TrendingUp }, { name: 'Nutrition' as const, icon: Utensils }]
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
-    <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
+    <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><button className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => commit({ ...state, theme: dark ? 'light' : 'dark' })}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
     <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>84 DAYS &middot; ONE STRONGER YOU</span></nav>
     <main id="main">
       {!online && <div className="status-banner"><WifiOff size={17} /><span>Offline: plan and logs available. YouTube playback needs internet.</span></div>}
       {error && <div role="alert" className="status-banner error"><Info size={19} /><span>{error} <button className="text-button" onClick={() => setSettings(true)}>Open Settings</button></span></div>}
       {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
-      {offlineReady && <div className="status-banner good"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
+      {offlineReady && <div className="status-banner good offline-ready-notice" role="status"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
       {(tab !== 'Today' || !day.ids.length) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
       {tab === 'Today' && <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < 83 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} />}
       {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} />}
@@ -220,6 +225,12 @@ function App() {
     {video && <VideoPlayer key={'videoId' in video ? video.videoId : video.video_id} video={video} online={online} close={() => setVideo(null)} />}
     {settings && <Modal title="Your space, your settings" close={() => setSettings(false)}>
       <div className="settings-content"><div className="privacy-note"><ShieldCheck size={24} /><div><strong>Private by design, local by choice.</strong><p>No account or cloud database. Logs stay in this browser; clearing site data removes them. Hosting the app later does not automatically sync your data.</p></div></div>
+        <section><h3>Appearance</h3><label><span>Colour theme</span><select value={state.theme ?? 'system'} onChange={(event) => {
+          const theme = event.target.value
+          if (theme === 'system' || theme === 'light' || theme === 'dark') {
+            if (!commit({ ...state, theme })) setSettingsMessage('Theme not saved. See the storage message at the top.')
+          }
+        }}><option value="system">Follow phone or computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label><p className="fine-print">The sun or moon in the header switches instantly. Your preference stays on this device and is included in backups.</p></section>
         <section><h3>Install on your phone</h3><p><strong>iPhone:</strong> open the eventual HTTPS app address in Safari, use Share (or More) &rarr; Add to Home Screen, then Open as Web App if offered.</p><p><strong>Android:</strong> open the HTTPS address in Chrome and choose Install app / Add to Home screen.</p>{install && <button className="button primary full" onClick={async () => { await install.prompt(); const choice = await install.userChoice; setSettingsMessage(choice.outcome === 'accepted' ? 'Installation accepted. Follow your browser’s instructions.' : 'Installation dismissed. You can try again from your browser menu.'); setInstall(null) }}><ArrowDownToLine size={17} /> Install DayStrong</button>}<p className="callout small"><strong>Local preview is on this computer.</strong> A phone cannot use this computer's localhost address. Phone installation needs a reachable HTTPS host, such as a later Azure deployment. LAN HTTP is not enough for full PWA installation/offline support.</p></section>
         <section><h3>Programme start date</h3><form className="start-form" onSubmit={changeStart}><label><span>Start date</span><input name="startDate" type="date" defaultValue={state.startDate} required /></label><button className="button secondary" type="submit">Save date <ArrowRight size={16} /></button></form><p className="fine-print">The Monday-Sunday split is preserved for any start date. Changing dates creates a separate workout-log schedule; previous logs remain in exports. Daily health check-ins stay tied to their actual dates.</p></section>
         <section><h3>Backup &amp; move devices</h3><p>Export from one phone and import on the other. There is no automatic sync. Backups contain your personal fitness logs; keep them somewhere private.</p><div className="backup-buttons"><button className="button secondary" disabled={blocked} onClick={() => downloadText(createBackup(state), `daystrong-backup-${today}.json`)}><ArrowDownToLine size={17} /> Export backup</button><button className="button secondary" onClick={() => inputRef.current?.click()}><Upload size={17} /> Import backup</button></div><input hidden ref={inputRef} type="file" accept=".json,application/json" onChange={(event) => { void importFile(event) }} />{blocked && raw !== null && <button className="button secondary full" onClick={() => downloadText(raw, `daystrong-recovery-${today}.txt`, 'text/plain')}>Export unreadable recovery file</button>}</section>
