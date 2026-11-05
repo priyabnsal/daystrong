@@ -178,6 +178,37 @@ offline. Older backups remain accepted. Input limits are 365 consecutive
 dates per range, 3,650 unavailable dates per programme and 10,000 planning-day
 search steps; exceeding them produces an explicit error without saving.
 
+## Custom alerts
+
+In **Settings > Custom alerts**, opt into workout reminders and/or holiday and
+rescheduling alerts. Choose a device-local workout time and custom messages
+(up to 160 characters), then save. The header bell opens the latest 30 alerts;
+dismiss one or open its Today/Plan action. Preferences and inbox are private
+browser-local data included in validated backups. Older backups still work.
+
+Workout reminders apply once per programme/day to today's unrecorded required
+workout. Optional sessions, rest, recorded outcomes/notes/sets and unscheduled
+holiday gaps do not trigger them. Opening the app after the chosen time can
+produce that day's reminder, never a backlog of missed days. Changing the time
+does not resend an already issued reminder. Holiday/date alerts follow saved
+calendar changes, including manual swaps, not drafts or previews. Enabling
+alerts does not claim that the existing plan just changed.
+
+In-app alerts need no permission. **Allow browser alerts** requests permission
+only when clicked; enable the browser option and save to use it. Custom messages
+can appear on a lock screen, so avoid sensitive details. Unsupported or denied
+browser permission does not prevent in-app reminders. Browser delivery errors
+are shown explicitly with a retry action; a delivery attempt is saved first to
+avoid repeatedly popping up the same alert on reload. Turning browser alerts
+off cancels pending browser deliveries, without deleting the inbox.
+
+This is not a background push service: checks run about once per minute while
+DayStrong is open and when it returns to the foreground. Sleeping/throttled tabs
+can delay them. Closing the app does not schedule an OS alarm. iPhone browser
+notifications may require an installed Home Screen app and compatible iOS.
+There is no notification backend, email service, subscription or extra Azure
+resource.
+
 ## Install on phones
 
 The local preview address refers to the current computer, not a phone.

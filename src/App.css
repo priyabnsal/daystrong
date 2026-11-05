@@ -9,6 +9,18 @@
 .privacy-badge { display: flex; align-items: center; gap: 6px; color: #64715e; font-size: 11px; }
 .icon-button { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; }
 .settings-button { background: var(--paper); }
+.notification-button { position: relative; flex-shrink: 0; }
+.notification-button > span { position: absolute; top: -4px; right: -5px; background: var(--green); color: var(--paper); border-radius: 12px; min-width: 20px; padding: 2px 4px; font-size: 10px; }
+.notification-preferences .notification-check { display: flex; align-items: center; gap: 10px; }
+.notification-preferences .notification-check input { width: 20px; height: 20px; flex-shrink: 0; }
+.notification-preferences form { display: grid; gap: 14px; margin: 16px 0; }
+.notification-inbox article { padding: 16px 0; border-top: 1px solid var(--line); }
+.notification-inbox article.dismissed { color: var(--muted); }
+.notification-error { position: fixed; z-index: 20; top: 85px; right: 16px; max-width: min(440px, calc(100vw - 32px)); box-shadow: 0 8px 28px #0002; }
+.notification-error p { font-size: 12px; }
+.notification-toast { position: fixed; z-index: 15; top: 85px; right: 16px; max-width: min(360px, calc(100vw - 32px)); box-shadow: 0 8px 28px #0002; overflow-wrap: anywhere; }
+.notification-toast h3 { display: flex; align-items: center; gap: 8px; }
+.notification-toast p { font-size: 12px; margin: 10px 0; }
 .desktop-nav { display: flex; gap: 27px; align-items: center; padding: 10px 0 0; border-bottom: 1px solid var(--line); }
 .desktop-nav button { display: flex; align-items: center; gap: 8px; background: none; padding: 15px 3px 17px; border: 0; border-bottom: 2px solid transparent; font-size: 13px; color: #778172; }
 .desktop-nav button.active { color: var(--green); border-bottom-color: var(--green); font-weight: 650; }
@@ -518,6 +530,10 @@ main { padding-top: 34px; }
 
 @media (max-width: 360px) {
   .app-shell { padding-inline: 13px; }
+  .brand > span:last-child { font-size: 21px; }
+  .brand-mark { width: 32px; height: 36px; }
+  .brand { gap: 7px; }
+  .header-right { gap: 4px; }
   .privacy-badge { display: none; }
   .heading-stamp { display: none; }
   .hero-card { padding-inline: 17px; }
