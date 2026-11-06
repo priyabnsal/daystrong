@@ -3,6 +3,7 @@ import { applyHolidays, previewHolidays } from './holidays'
 import { defaultNotifications, notificationUpdate, scheduleSignature } from './notifications'
 import { createBackup, initialState, parseBackup, stateSchema } from './storage'
 import type { AppState } from './storage'
+import { initialBlock } from './recomposition'
 
 function enabled() {
   const state = initialState()
@@ -12,6 +13,21 @@ function enabled() {
 const now = new Date(2026, 10, 5, 12, 0)
 
 describe('opt-in local workout and schedule alerts', () => {
+  it('follows the active 30-day dates and suppresses extra-workout invitations across programmes', () => {
+    const state = enabled()
+    state.activeProgramme = '30'
+    state.recomposition = initialBlock()
+    state.notifications!.lastSchedule = scheduleSignature(state)
+    const friday = new Date(2026, 10, 6, 12)
+    expect(notificationUpdate(state, now)).toBeNull()
+    expect(notificationUpdate(state, friday)?.inbox[0].id).toBe('workout/30/2026-11-06/2026-11-06')
+    expect(notificationUpdate(state, new Date(2026, 10, 7, 12))).toBeNull()
+    state.recomposition.sessions['2026-11-06/1'] = { sets: { 'press-1': { reps: 8 } } }
+    expect(notificationUpdate(state, friday)).toBeNull()
+    state.recomposition.sessions = {}
+    state.sessions['2026-11-05/2'] = { status: 'complete', sets: {} }
+    expect(notificationUpdate(state, friday)).toBeNull()
+  })
   it('does not write or alert until configured, and respects local reminder time', () => {
     expect(notificationUpdate(initialState(), now)).toBeNull()
     const state = enabled()

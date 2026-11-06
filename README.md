@@ -25,6 +25,28 @@ npm exec --yes --package=npm@11 -- npm ci
 
 ## Features
 
+- Separate **30-day block** and **Workout 84 days** programme selectors. Old
+  backups still open in the original programme; switching never rewrites its
+  source, holidays, dates or session logs. Choose one programme, not both.
+- Dumbbell/floor-based recomposition split: lower Monday/Thursday, upper
+  Tuesday/Friday, easy conditioning/core Wednesday, optional Saturday, Sunday
+  rest. Default Friday start is 6 November 2026, ending 5 December.
+- Controlled first-week loads with conditional double progression, explicit
+  rest/tempo/substitutions, actual variations and separately stored RPE/RIR logs.
+  No initial kg, medical clearance or actual measurements are invented.
+  Symptoms/pain hold progression; a symptom report clears readiness flags.
+- A complete downloadable/printable 30-day HTML report and calendar,
+  exercise-prescription, daily-tracker and set-log CSVs. Includes weekly primary
+  muscle working-set calculations, protein/recovery guidance, original-source
+  references and reasons for programme changes.
+- Day 1/15/30 waist/hip prompts, Day 1/30 photo checkboxes, equal-load/same-side
+  performance comparisons and a Day 1 versus Day 30 assessment. Photos stay in
+  your own photo library; no image upload or paid analysis.
+- 30-day settings are in its **Plan** tab. Health/nutrition are shared by actual
+  date; exercise logs are isolated. Reminders follow the active programme and
+  do not invite extra training when either programme already has a record
+  for that date. Holiday replanning remains specific to the preserved 84 days.
+
 - Light, dark and system appearance, with a quick header switch and a backed-up
   preference. Larger mobile navigation, date controls and filter touch targets.
 - Device-local Today view and a reschedulable 84-day calendar.

@@ -13,6 +13,8 @@ import { CalendarSwap } from './CalendarSwap'
 import { HolidayPlanner } from './HolidayPlanner'
 import { NotificationCenter, NotificationPreferences } from './NotificationCenter'
 import { SavedWorkoutLibrary } from './SavedWorkoutLibrary'
+import { RecompositionBlock } from './RecompositionBlock'
+import { initialBlock } from './recomposition'
 import type { SavedWorkout } from './savedWorkouts'
 import { nutritionSummary } from './nutrition'
 import Nutrition from './NutritionDiary'
@@ -187,6 +189,7 @@ function App() {
   const [settings, setSettings] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState('')
   const [dataRevision, setDataRevision] = useState(0)
+  const activeProgramme = state.activeProgramme ?? '84'
   const [install, setInstall] = useState<InstallEvent | null>(null)
   const [swError, setSwError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -204,6 +207,12 @@ function App() {
   function chooseDay(next: number) { setSelected(next); setTab('Today'); window.scrollTo({ top: 0, behavior: 'instant' }) }
   function navigate(next: Tab) { setTab(next); setHolidayDate(undefined); if (next === 'Today') setSelected(null); window.scrollTo({ top: 0, behavior: 'instant' }) }
   function openHolidays(date: string) { navigate('Plan'); setHolidayDate(date) }
+  function chooseProgramme(next: '84' | '30') {
+    if (next === activeProgramme) return
+    if (commit({ ...state, activeProgramme: next, ...(next === '30' ? { recomposition: state.recomposition ?? initialBlock() } : {}) })) {
+      timer.reset(); setSelected(null); setDataRevision((value) => value + 1)
+    }
+  }
   function changeStart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = new FormData(event.currentTarget).get('startDate')
@@ -227,18 +236,20 @@ function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><NotificationCenter key={dataRevision} state={state} commit={commit} blocked={blocked} openToday={() => navigate('Today')} openPlan={() => navigate('Plan')} openSettings={() => { setSettings(true); setSettingsMessage('') }} /><button className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => commit({ ...state, theme: dark ? 'light' : 'dark' })}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
-    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>{state.flexible?.[state.startDate] ? 'YOUR PACE' : '84 DAYS'} &middot; ONE STRONGER YOU</span></nav>
+    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>{activeProgramme === '30' ? '30 DAYS' : state.flexible?.[state.startDate] ? 'YOUR PACE' : '84 DAYS'} &middot; ONE STRONGER YOU</span></nav>
     <main id="main">
       {!online && <div className="status-banner"><WifiOff size={17} /><span>Offline: plan and logs available. YouTube playback needs internet.</span></div>}
       {error && <div role="alert" className="status-banner error"><Info size={19} /><span>{error} <button className="text-button" onClick={() => setSettings(true)}>Open Settings</button></span></div>}
+      <div className="programme-tabs" role="group" aria-label="Workout programme"><button className={activeProgramme === '30' ? 'active' : ''} aria-pressed={activeProgramme === '30'} onClick={() => chooseProgramme('30')}>30-day block</button><button className={activeProgramme === '84' ? 'active' : ''} aria-pressed={activeProgramme === '84'} onClick={() => chooseProgramme('84')}>Workout 84 days</button></div>
       {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
       {offlineReady && <div className="status-banner good offline-ready-notice" role="status"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
       {(tab !== 'Today' || !day.ids.length || flexibleRest) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
-      {tab === 'Today' && (flexibleRest ? <FlexibleDay key={`${state.startDate}/${today}/${dataRevision}`} state={state} commit={commit} today={today} days={days} choose={chooseDay} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(today)} /> : <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < days.length - 1 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(day.date)} />)}
-      {tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} holidayDate={holidayDate} />}
+      {activeProgramme === '30' && (tab === 'Today' || tab === 'Plan' || tab === 'Progress') && <RecompositionBlock key={`${tab}/${dataRevision}`} view={tab} state={state} commit={commit} today={today} play={setVideo} />}
+      {activeProgramme === '84' && tab === 'Today' && (flexibleRest ? <FlexibleDay key={`${state.startDate}/${today}/${dataRevision}`} state={state} commit={commit} today={today} days={days} choose={chooseDay} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(today)} /> : <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < days.length - 1 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(day.date)} />)}
+      {activeProgramme === '84' && tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} holidayDate={holidayDate} />}
       {tab === 'Library' && <VideoLibrary key={dataRevision} state={state} commit={commit} play={setVideo} />}
-      {tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
+      {activeProgramme === '84' && tab === 'Progress' && <Progress key={`${state.startDate}/${dataRevision}`} state={state} days={days} today={today} commit={commit} />}
       {tab === 'Nutrition' && <Nutrition key={dataRevision} state={state} commit={commit} today={today} />}
       <footer className="page-footer"><span><Leaf size={15} /> Progress, not punishment.</span><span>Local data. Real rest. Your own pace.</span></footer>
     </main>
@@ -254,7 +265,7 @@ function App() {
         }}><option value="system">Follow phone or computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label><p className="fine-print">The sun or moon in the header switches instantly. Your preference stays on this device and is included in backups.</p></section>
         <NotificationPreferences key={dataRevision} state={state} commit={commit} />
         <section><h3>Install on your phone</h3><p><strong>iPhone:</strong> open the eventual HTTPS app address in Safari, use Share (or More) &rarr; Add to Home Screen, then Open as Web App if offered.</p><p><strong>Android:</strong> open the HTTPS address in Chrome and choose Install app / Add to Home screen.</p>{install && <button className="button primary full" onClick={async () => { await install.prompt(); const choice = await install.userChoice; setSettingsMessage(choice.outcome === 'accepted' ? 'Installation accepted. Follow your browser’s instructions.' : 'Installation dismissed. You can try again from your browser menu.'); setInstall(null) }}><ArrowDownToLine size={17} /> Install DayStrong</button>}<p className="callout small"><strong>Local preview is on this computer.</strong> A phone cannot use this computer's localhost address. Phone installation needs a reachable HTTPS host, such as a later Azure deployment. LAN HTTP is not enough for full PWA installation/offline support.</p></section>
-        <section><h3>Programme start date</h3><form className="start-form" onSubmit={changeStart}><label><span>Start date</span><input name="startDate" type="date" defaultValue={state.startDate} required /></label><button className="button secondary" type="submit">Save date <ArrowRight size={16} /></button></form><p className="fine-print">The Monday-Sunday split is preserved for any start date. Changing dates creates a separate workout-log schedule; previous logs remain in exports. Daily health check-ins stay tied to their actual dates.</p></section>
+        <section><h3>84-day programme start date</h3><form className="start-form" onSubmit={changeStart}><label><span>Start date</span><input name="startDate" type="date" defaultValue={state.startDate} required /></label><button className="button secondary" type="submit">Save date <ArrowRight size={16} /></button></form><p className="fine-print">This changes only the 84-day schedule. Set the separate 30-day start in its Plan tab. The Monday-Sunday split is preserved for any start date. Previous logs remain in exports; daily health check-ins stay on their actual dates.</p></section>
         <section><h3>Backup &amp; move devices</h3><p>Export from one phone and import on the other. There is no automatic sync. Backups contain your personal fitness logs; keep them somewhere private.</p><div className="backup-buttons"><button className="button secondary" disabled={blocked} onClick={() => downloadText(createBackup(state), `daystrong-backup-${today}.json`)}><ArrowDownToLine size={17} /> Export backup</button><button className="button secondary" onClick={() => inputRef.current?.click()}><Upload size={17} /> Import backup</button></div><input hidden ref={inputRef} type="file" accept=".json,application/json" onChange={(event) => { void importFile(event) }} />{blocked && raw !== null && <button className="button secondary full" onClick={() => downloadText(raw, `daystrong-recovery-${today}.txt`, 'text/plain')}>Export unreadable recovery file</button>}</section>
         <section><h3>Safety, fuel &amp; recovery</h3><p>No spot-fat-loss claims and no compulsory HIIT. Aim for 105-110 g protein from foods you eat: paneer, soy, moong, rajma, curd, milk or protein powder. Eggs, onion and cabbage are not required. Eat sustainably and sleep 7-9 hours.</p><p>Stop for pain or unusual symptoms. Persistent disproportionate breathlessness or early leg fatigue needs medical assessment before increasing intensity; chest pain, fainting or severe breathlessness at rest needs urgent care. Replace overhead triceps work with close-grip floor presses.</p></section>
         <a className="button secondary full" href={PLAYLIST_URL} target="_blank" rel="noopener noreferrer">Open your private playlist <ArrowUpRight size={17} /></a>

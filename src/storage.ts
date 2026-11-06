@@ -3,6 +3,7 @@ import { DEFAULT_START, isCalendarOrder, isISODate, isSessionDates, validSession
 import { savedWorkoutsSchema } from './savedWorkouts'
 import { nutritionSchema } from './nutrition'
 import { recipesSchema } from './recipes'
+import { recompositionSchema } from './recompositionSchema'
 
 export const STORAGE_KEY = 'daystrong.state.v1'
 export const BACKUP_LIMIT = 5 * 1024 * 1024
@@ -24,6 +25,9 @@ export const dailySchema = z.object({
   waist: z.number().finite().min(1).max(150).optional(),
   hips: z.number().finite().min(1).max(150).optional(),
   photoTaken: z.boolean().optional(),
+  soreness: z.number().finite().min(0).max(10).optional(),
+  pain: z.number().finite().min(0).max(10).optional(),
+  unusualSymptoms: z.boolean().optional(),
   notes: z.string().max(2000).optional(),
 }).strict()
 const sessionSchema = z.object({
@@ -42,6 +46,8 @@ const flexibleSchema = z.object({
 export const stateSchema = z.object({
   schemaVersion: z.literal(1),
   startDate: dateSchema,
+  activeProgramme: z.enum(['84', '30']).optional(),
+  recomposition: recompositionSchema.optional(),
   savedWorkouts: savedWorkoutsSchema.optional(),
   nutrition: nutritionSchema.optional(),
   recipes: recipesSchema.optional(),
@@ -75,6 +81,11 @@ export type AppState = z.infer<typeof stateSchema>
 export type DailyLog = z.infer<typeof dailySchema>
 export type SetEntry = z.infer<typeof setEntrySchema>
 export type WorkoutStatus = 'complete' | 'rest' | 'not-done'
+
+export function optionalNumber(data: FormData, key: string): number | undefined {
+  const value = data.get(key)
+  return typeof value === 'string' && value.trim() !== '' ? Number(value) : undefined
+}
 
 export function workoutStatus(session: AppState['sessions'][string] | undefined): WorkoutStatus | undefined {
   return session?.status ?? (session?.completedAt ? 'complete' : undefined)

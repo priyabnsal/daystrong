@@ -1,6 +1,7 @@
 import { isRequired, localDate, plannedSchedule, sessionKey } from './program'
 import { hasRecordedWorkout } from './storage'
 import type { AppState } from './storage'
+import { blockCalendar, blockRecorded, initialBlock } from './recomposition'
 
 export type NotificationSettings = NonNullable<AppState['notifications']>
 export type AppNotification = NotificationSettings['inbox'][number]
@@ -14,6 +15,10 @@ export const defaultNotifications = {
 }
 
 export function scheduleSignature(state: AppState): string {
+  if (state.activeProgramme === '30') {
+    const block = state.recomposition ?? initialBlock()
+    return JSON.stringify(['30', block.startDate, blockCalendar(block.startDate).map((day) => [day.day, day.date])])
+  }
   return JSON.stringify([state.startDate, plannedSchedule(state).map((day) => [day.day, day.date]), [...(state.flexible?.[state.startDate]?.unavailable ?? [])].sort()])
 }
 
@@ -37,8 +42,13 @@ export function notificationUpdate(state: AppState, now: Date): NotificationSett
   }
   const [hours, minutes] = saved.time.split(':').map(Number)
   const workout = plannedSchedule(state).find((day) => day.date === date && isRequired(day))
-  const id = `workout/${state.startDate}/${date}`
-  if (saved.workout && workout && now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes && !hasRecordedWorkout(state.sessions[sessionKey(state.startDate, workout.day)]) && saved.lastWorkout !== id) {
+  const block = state.recomposition ?? initialBlock()
+  const blockDay = blockCalendar(block.startDate).find((day) => day.date === date && !['rest', 'recovery', 'assessment'].includes(day.kind))
+  const active30 = state.activeProgramme === '30'
+  const originalRecorded = Boolean(workout && hasRecordedWorkout(state.sessions[sessionKey(state.startDate, workout.day)]))
+  const thirtyRecorded = Boolean(state.recomposition && blockDay && blockRecorded(state, blockDay))
+  const id = active30 ? `workout/30/${block.startDate}/${date}` : `workout/${state.startDate}/${date}`
+  if (saved.workout && (active30 ? blockDay : workout) && now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes && !originalRecorded && !thirtyRecorded && saved.lastWorkout !== id) {
     next.lastWorkout = id
     add(id, 'workout', saved.workoutMessage)
   }
