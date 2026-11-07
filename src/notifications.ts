@@ -2,6 +2,7 @@ import { isRequired, localDate, plannedSchedule, sessionKey } from './program'
 import { hasRecordedWorkout } from './storage'
 import type { AppState } from './storage'
 import { blockCalendar, blockRecorded, initialBlock } from './recomposition'
+import { calisthenicsCalendar, calisthenicsRecorded, initialCalisthenics } from './calisthenics'
 
 export type NotificationSettings = NonNullable<AppState['notifications']>
 export type AppNotification = NotificationSettings['inbox'][number]
@@ -15,6 +16,10 @@ export const defaultNotifications = {
 }
 
 export function scheduleSignature(state: AppState): string {
+  if (state.activeProgramme === 'calisthenics') {
+    const programme = state.calisthenics ?? initialCalisthenics()
+    return JSON.stringify(['calisthenics', programme.startDate, calisthenicsCalendar(programme.startDate).map((day) => [day.day, day.date])])
+  }
   if (state.activeProgramme === '30') {
     const block = state.recomposition ?? initialBlock()
     return JSON.stringify(['30', block.startDate, blockCalendar(block.startDate).map((day) => [day.day, day.date])])
@@ -45,10 +50,15 @@ export function notificationUpdate(state: AppState, now: Date): NotificationSett
   const block = state.recomposition ?? initialBlock()
   const blockDay = blockCalendar(block.startDate).find((day) => day.date === date && !['rest', 'recovery', 'assessment'].includes(day.kind))
   const active30 = state.activeProgramme === '30'
+  const activeSkills = state.activeProgramme === 'calisthenics'
+  const skills = state.calisthenics ?? initialCalisthenics(date)
+  const skillsDay = calisthenicsCalendar(skills.startDate).find((day) => day.date === date)
+  const skillsWorkout = skillsDay && !['rest', 'recovery', 'assessment'].includes(skillsDay.kind) ? skillsDay : undefined
+  const skillsRecorded = Boolean(skillsDay && calisthenicsRecorded(state, skillsDay))
   const originalRecorded = Boolean(workout && hasRecordedWorkout(state.sessions[sessionKey(state.startDate, workout.day)]))
   const thirtyRecorded = Boolean(state.recomposition && blockDay && blockRecorded(state, blockDay))
-  const id = active30 ? `workout/30/${block.startDate}/${date}` : `workout/${state.startDate}/${date}`
-  if (saved.workout && (active30 ? blockDay : workout) && now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes && !originalRecorded && !thirtyRecorded && saved.lastWorkout !== id) {
+  const id = activeSkills ? `workout/calisthenics/${skills.startDate}/${date}` : active30 ? `workout/30/${block.startDate}/${date}` : `workout/${state.startDate}/${date}`
+  if (saved.workout && (activeSkills ? skillsWorkout : active30 ? blockDay : workout) && now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes && !originalRecorded && !thirtyRecorded && !skillsRecorded && saved.lastWorkout !== id) {
     next.lastWorkout = id
     add(id, 'workout', saved.workoutMessage)
   }

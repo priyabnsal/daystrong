@@ -4,6 +4,7 @@ import { savedWorkoutsSchema } from './savedWorkouts'
 import { nutritionSchema } from './nutrition'
 import { recipesSchema } from './recipes'
 import { recompositionSchema } from './recompositionSchema'
+import { calisthenicsSchema } from './calisthenicsSchema'
 
 export const STORAGE_KEY = 'daystrong.state.v1'
 export const BACKUP_LIMIT = 5 * 1024 * 1024
@@ -46,8 +47,9 @@ const flexibleSchema = z.object({
 export const stateSchema = z.object({
   schemaVersion: z.literal(1),
   startDate: dateSchema,
-  activeProgramme: z.enum(['84', '30']).optional(),
+  activeProgramme: z.enum(['84', '30', 'calisthenics']).optional(),
   recomposition: recompositionSchema.optional(),
+  calisthenics: calisthenicsSchema.optional(),
   savedWorkouts: savedWorkoutsSchema.optional(),
   nutrition: nutritionSchema.optional(),
   recipes: recipesSchema.optional(),

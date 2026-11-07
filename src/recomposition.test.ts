@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assessmentWeights, blockCalendar, blockCard, blockExports, blockPerformance, blockReport, blockStage, csv, initialBlock, loadProgression, recordedReference, sourceReferences, weeklyVolume } from './recomposition'
+import { assessmentWeights, blockCalendar, blockCard, blockExports, blockPerformance, blockReport, blockStage, csv, followAlongFor, followAlongRules, initialBlock, loadProgression, recordedReference, sourceReferences, weeklyVolume } from './recomposition'
 import { setRows, videoById } from './program'
 import { createBackup, initialState, parseBackup, stateSchema } from './storage'
 import type { AppState } from './storage'
@@ -124,6 +124,51 @@ describe('isolated, readiness-gated 30-day block', () => {
     for (const entry of blockCalendar('2026-11-06')) {
       for (const video of sourceReferences(entry)) expect(videoById.get(video.video_id)).toBe(video)
     }
+  })
+
+  it('maps every required session and optional recovery without adding rest-day videos or changing the source', () => {
+    const days = blockCalendar('2026-11-06')
+    const original = JSON.stringify([...videoById.values()])
+    for (const day of days) {
+      const follow = followAlongFor(day)
+      if (['rest', 'assessment'].includes(day.kind)) expect(follow).toBeNull()
+      else {
+        expect(follow).not.toBeNull()
+        expect(videoById.get(follow!.id)?.url).toBe(follow!.video.url)
+        expect(follow!.video.verified_date).toBe('2026-11-06')
+      }
+    }
+    expect(followAlongFor(days[28])?.id).toBe(followAlongFor(days[0])?.id)
+    expect(JSON.stringify([...videoById.values()])).toBe(original)
+  })
+
+  it('keeps strength adaptations distinct, floor-based and separate from the walking/core dose', () => {
+    const days = blockCalendar('2026-11-06')
+    const friday = followAlongFor(days[0])!
+    const tuesday = followAlongFor(days[4])!
+    expect(friday.id).toBe(tuesday.id)
+    expect(friday.instructions.join(' ')).toContain('Skip shoulder presses')
+    expect(tuesday.instructions.join(' ')).toContain('pain-free neutral-grip shoulder press')
+    expect(followAlongFor(days[6])!.instructions.join(' ')).toContain('no sofa, bench, barbell or mini-band needed')
+    const walking = followAlongFor(days[5])!
+    expect(walking.id).toBe('yV4jyj8Hr1g')
+    expect(walking.instructions.join(' ')).toContain('10-15 minutes')
+    expect(walking.instructions.join(' ')).toContain('does not contain or replace this core card')
+    expect(followAlongRules.join(' ')).toContain('No overhead triceps extensions')
+    expect(followAlongRules.join(' ')).toContain('not as a second workout')
+  })
+
+  it('exports dated adapted follow-alongs and clickable report links without implying mandatory rest-day training', () => {
+    const state = ready()
+    const files = blockExports(state)
+    expect(files.videos.split('\r\n')).toHaveLength(26)
+    expect(files.videos).toContain('not a frame-by-frame audit')
+    expect(files.calendar.split('\r\n')[1]).toContain('tczVC2rRO7U')
+    expect(files.calendar.split('\r\n')[3]).not.toContain('youtube')
+    const report = blockReport(state)
+    expect(report).toContain('Adapted full-session follow-alongs')
+    expect(report).toContain('href="https://www.youtube.com/watch?v=CFF4vI0oGPg"')
+    expect(report).toContain('Walking portion only')
   })
 
   it('exports authoritative meal protein, complete days, units and spreadsheet-safe user text', () => {

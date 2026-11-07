@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ArrowUpRight, Check, Clock3, Play, ShieldCheck, X } from 'lucide-react'
 import { category, setRows, sessionKey } from './program'
-import type { Exercise, Video, Workout } from './program'
+import type { Exercise, PlaybackVideo, Video, Workout } from './program'
 import { dailySchema, optionalNumber, setEntrySchema } from './storage'
 import type { AppState, DailyLog, SetEntry } from './storage'
 import { savedWorkoutUrl } from './savedWorkouts'
@@ -34,12 +34,14 @@ export function VideoCard({ video, index, play, compact = false }: { video: Vide
   </button>
 }
 
-export function VideoPlayer({ video, online, close }: { video: Video | SavedWorkout; online: boolean; close: () => void }) {
+export function VideoPlayer({ video, online, close }: { video: PlaybackVideo | SavedWorkout; online: boolean; close: () => void }) {
   const [consent, setConsent] = useState(false)
   const personal = 'videoId' in video
   const id = personal ? video.videoId : video.video_id
   const title = personal ? video.title : video.exact_title
+  const guidance = personal ? undefined : video.playbackGuidance
   return <Modal title="Workout player" close={close} wide>
+    {guidance && <section className="playback-guidance" aria-label="Adapted follow-along instructions"><h3>{guidance.title}</h3><p><strong>{guidance.format === 'tutorial' ? 'This is a technique lesson, not a complete real-time follow-along workout.' : 'This is an adapted follow-along, not an exact video version of your programme.'}</strong></p><ul>{guidance.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ul>{guidance.prescription.length > 0 && <details><summary>Your prescribed sets, reps and rest</summary><ul>{guidance.prescription.map((line) => <li key={line}>{line}</li>)}</ul></details>}<p className="fine-print">Watching does not complete sets or mark your workout done. YouTube needs internet; use Open in YouTube if embedding is unavailable.</p></section>}
     <div className="player-frame">
       {consent && online
         ? <iframe

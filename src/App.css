@@ -588,7 +588,23 @@ main { padding-top: 34px; }
   .recipe-card { padding: 14px; }
   .recipe-log-form .button { width: 100%; }
 }
-.programme-tabs { display: flex; gap: 8px; margin: 0 0 24px; }
+.programme-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.programme-tabs button { min-width: 0; overflow-wrap: anywhere; }
+.calisthenics-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.calisthenics-metric { border-bottom: 1px solid var(--line); padding-block: 12px; }
+.calisthenics-metric p { overflow-wrap: anywhere; }
+.calisthenics-sequence { padding: 0; list-style: none; }
+.calisthenics-step { scroll-margin-top: 24px; }
+.calisthenics-step-heading { display: flex; align-items: flex-start; gap: 12px; }
+.calisthenics-step-heading h3 { margin: 0 0 6px; }
+.calisthenics-step-heading p { margin: 0; }
+.calisthenics-step-number { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%; color: var(--paper); background: var(--green); font-weight: 700; }
+.calisthenics-next { margin-top: 16px; max-width: 100%; overflow-wrap: anywhere; }
+.calisthenics-step .exercise { margin-top: 12px; }
+.calisthenics-step .exercise summary { flex-direction: column; align-items: stretch; }
+.calisthenics-step .set-pill { white-space: normal; overflow-wrap: anywhere; max-width: 100%; align-self: flex-start; }
+.calisthenics-library-card { min-width: 0; padding: 16px; }
+.calisthenics-library-card p { overflow-wrap: anywhere; }
 .programme-tabs button { flex: 1; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: var(--surface); font-weight: 700; }
 .programme-tabs button.active { background: var(--green); color: var(--paper); border-color: var(--green); }
 .block-calendar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
@@ -603,4 +619,9 @@ main { padding-top: 34px; }
 .recomposition-block fieldset { border: 0; min-width: 0; margin: 0; padding: 0; }
 .block-settings form > label { margin: 12px 0; }
 .recomposition-block .saved-workout-actions { flex-wrap: wrap; }
+.follow-along-panel .video-card { margin: 16px 0; }
+.follow-along-panel li, .playback-guidance li { margin: 9px 0; line-height: 1.65; }
+.playback-guidance { padding: 18px 22px; background: var(--surface); overflow-wrap: anywhere; }
+.playback-guidance h3 { margin-bottom: 12px; }
+.playback-guidance p, .playback-guidance li { font-size: 12px; }
 @media (max-width: 700px) { .block-calendar { grid-template-columns: 1fr; } .programme-tabs button { padding: 12px 8px; font-size: 13px; } }

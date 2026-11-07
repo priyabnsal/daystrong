@@ -25,6 +25,33 @@ npm exec --yes --package=npm@11 -- npm ci
 
 ## Features
 
+- Separate **Calisthenics** 60-day programme: physique-first lower Monday/Thursday,
+  upper Tuesday/Friday with push-up/pulling/crow practice, steady conditioning,
+  core and mobility Wednesday. Eight weeks plus reduced-dose review days.
+  Proposes the next Monday; confirm date/readiness in Plan. Original programmes
+  and their workout logs remain unchanged.
+- Calisthenics has actual variation/setup, load/reps/hold/RPE/RIR logs, conditional
+  comparable-exposure progression, planned reduced weeks, working-set balance,
+  a skill scoreboard, Day 1/30/60 physique observations and three CSV downloads.
+  Health/nutrition/weight are shared by actual date; skills are not seeded from
+  historical claims. Ring assistance is not labelled as measured resistance.
+- Adapted lower-body strengthening and steady walking videos are paired with
+  honestly labelled push-up, pulling, crow and compression technique lessons.
+  Explicit coach-guided core and mobility steps preserve the assigned doses;
+  optional Saturday hip mobility is not extra weekday training.
+  Existing playback consent, offline plan/log support and private backups apply.
+  No advanced inversions, overhead triceps extensions or guaranteed milestones.
+- Calisthenics Today is a numbered coach-guided route: warm-up, assigned
+  skill/strength practice, supporting exercises and cool-down. Only required
+  videos appear, in execution order, with exercise logs inside their step.
+  No generic upper-body video duplicates ring/push-up work; Wednesday has one
+  walking/core/compression/mobility route rather than alternative video menus.
+  Tutorials are short teaching references, not complete workouts. Step links
+  never mark completion. Plan can export the full ordered sequence CSV.
+- **Library -> Calisthenics workouts** collects every unique assigned resource,
+  including warm-up, skill lessons, strengthening, walking and optional recovery.
+  Search by trainer/skill/session, filter lessons versus follow-alongs and play
+  with consent. Browsing never changes the active programme or records exercise.
 - Separate **30-day block** and **Workout 84 days** programme selectors. Old
   backups still open in the original programme; switching never rewrites its
   source, holidays, dates or session logs. Choose one programme, not both.
@@ -42,6 +69,23 @@ npm exec --yes --package=npm@11 -- npm ci
 - Day 1/15/30 waist/hip prompts, Day 1/30 photo checkboxes, equal-load/same-side
   performance comparisons and a Day 1 versus Day 30 assessment. Photos stay in
   your own photo library; no image upload or paid analysis.
+- Prominent adapted full-session YouTube follow-alongs for each 30-day strength
+  session, the walking portion of Wednesday and optional Saturday recovery.
+  Caroline Girvan IRON videos have description-confirmed strength patterns;
+  growwithjo provides steady walking and Yoga With Adriene optional recovery.
+  Tuesday/Friday deliberately reuse a source with different substitutions.
+  Rest and measurement-only days have no compulsory video.
+- Adaptations and the current set/rep/rest/effort card remain available inside
+  the video player, before consent to load YouTube. Keep card exercise order,
+  pause for prescribed rests and skip surplus sets, finishers and unsupported
+  movements. Never do the full video plus the entire card as two workouts.
+  Video runtime is not a training-duration target: initial walking is still
+  10-15 minutes total. Watching never completes sets or sessions.
+- Follow-along public availability, titles/channels/runtimes, embed flags and
+  official descriptions were checked via YouTube API on 6 November 2026.
+  This is not a frame-by-frame movement audit or future availability guarantee.
+  Original 84-day source metadata is unchanged. Download the videos CSV or
+  updated HTML report for dated links and required adaptations.
 - 30-day settings are in its **Plan** tab. Health/nutrition are shared by actual
   date; exercise logs are isolated. Reminders follow the active programme and
   do not invite extra training when either programme already has a record

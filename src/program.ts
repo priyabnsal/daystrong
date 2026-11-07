@@ -3,6 +3,9 @@ import type { AppState } from './storage'
 
 export type Workout = (typeof source.days)[number]
 export type Video = (typeof source.catalogue)[number]
+export type PlaybackVideo = Video & {
+  playbackGuidance?: { title: string; instructions: readonly string[]; prescription: string[]; format?: 'tutorial' | 'follow-along' }
+}
 export const videos = source.catalogue
 export const videoById = new Map(videos.map((video) => [video.video_id, video]))
 export const DEFAULT_START = source.start

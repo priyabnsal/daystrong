@@ -14,12 +14,14 @@ import { HolidayPlanner } from './HolidayPlanner'
 import { NotificationCenter, NotificationPreferences } from './NotificationCenter'
 import { SavedWorkoutLibrary } from './SavedWorkoutLibrary'
 import { RecompositionBlock } from './RecompositionBlock'
+import { CalisthenicsBlock } from './CalisthenicsBlock'
+import { calisthenicsLibrary, initialCalisthenics } from './calisthenics'
 import { initialBlock } from './recomposition'
 import type { SavedWorkout } from './savedWorkouts'
 import { nutritionSummary } from './nutrition'
 import Nutrition from './NutritionDiary'
 import { addDays, category, colorFor, dayDifference, formatDate, isISODate, isRequired, plannedSchedule, PLAYLIST_URL, scheduleIndex, sessionKey, shortSession, strengthCard, videoById, videos } from './program'
-import type { Video, Workout } from './program'
+import type { PlaybackVideo, Video, Workout } from './program'
 import { BACKUP_LIMIT, createBackup, downloadText, hasRecordedWorkout, parseBackup, statusLabel, weightAverage, workoutStatus } from './storage'
 import type { AppState, WorkoutStatus } from './storage'
 import './App.css'
@@ -114,18 +116,26 @@ function Plan({ days, state, choose, today, commit, holidayDate }: { days: Worko
   </>
 }
 
-function VideoLibrary({ state, commit, play }: { state: AppState; commit: Commit; play: (video: Video | SavedWorkout) => void }) {
+function VideoLibrary({ state, commit, play }: { state: AppState; commit: Commit; play: (video: PlaybackVideo | SavedWorkout) => void }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
+  const [collection, setCollection] = useState<'programme' | 'calisthenics'>('programme')
   const matches = videos.filter((video) => (filter === 'All' || category(video) === filter) && `${video.exact_title} ${video.channel} ${video.target}`.toLowerCase().includes(search.toLowerCase()))
+  const skillMatches = calisthenicsLibrary(state.calisthenics?.startDate).filter((profile) => (filter === 'All' || (filter === 'Lessons' ? profile.format === 'tutorial' : profile.format === 'follow-along')) && `${profile.video.exact_title} ${profile.video.channel} ${profile.video.target} ${profile.sessions.join(' ')}`.toLowerCase().includes(search.toLowerCase()))
+  function chooseCollection(next: 'programme' | 'calisthenics') { setCollection(next); setSearch(''); setFilter('All') }
   return <>
-    <div className="page-heading"><div><p className="eyebrow">40 VERIFIED WORKOUTS</p><h1>Find your next move.</h1><p className="subtitle">Play any workout. Keep today's prescription in mind.</p></div><Library className="page-icon" /></div>
+    <div className="page-heading"><div><p className="eyebrow">{collection === 'calisthenics' ? 'CALISTHENICS / ALL PROGRAMME VIDEO RESOURCES' : '40 VERIFIED WORKOUTS'}</p><h1>Find your next move.</h1><p className="subtitle">Play any workout. Keep today's prescription in mind.</p></div><Library className="page-icon" /></div>
+    <div className="filter-tabs" role="group" aria-label="Library collection"><button className={collection === 'programme' ? 'active' : ''} aria-pressed={collection === 'programme'} onClick={() => chooseCollection('programme')}>Programme videos</button><button className={collection === 'calisthenics' ? 'active' : ''} aria-pressed={collection === 'calisthenics'} onClick={() => chooseCollection('calisthenics')}>Calisthenics workouts</button></div>
     <label className="search-field"><Search size={20} /><input type="search" aria-label="Search workouts" placeholder="Search workouts, trainers or muscle groups..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    {collection === 'programme' ? <>
     <SavedWorkoutLibrary state={state} commit={commit} search={search} play={play} />
     <div className="filter-tabs" aria-label="Programme video category">{['All', 'Strength', 'Yoga', 'Cardio', 'Core', 'Warm-up'].map((item) => <button key={item} className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} aria-pressed={filter === item}>{item}</button>)}</div>
     <div className="section-heading"><h2>Your workout library</h2><span className="small muted">{matches.length} videos</span></div>
     {matches.length ? <div className="library-grid">{matches.map((video) => <VideoCard key={video.video_id} video={video} play={() => play(video)} />)}</div> : <div className="panel empty-state"><Search size={30} /><h3>No matching workouts.</h3><p>Try a trainer, muscle group or a different filter.</p><button className="button secondary" onClick={() => { setSearch(''); setFilter('All') }}>Clear filters</button></div>}
     <a className="playlist-link" href={PLAYLIST_URL} target="_blank" rel="noopener noreferrer"><span><strong>Your private YouTube playlist</strong><small>120 entries in programme order. Sign in to its owner account on YouTube.</small></span><ArrowUpRight size={22} /></a>
+    </> : <section aria-label="Calisthenics video library"><p className="callout">Every unique video assigned to the 60-day programme, including warm-up, strength, skills, walking and optional recovery. This library is for browsing, not an extra workout. Use Calisthenics → Today for your ordered dose; lessons are not full follow-alongs.</p><div className="filter-tabs" role="group" aria-label="Calisthenics video format">{['All', 'Lessons', 'Follow-alongs'].map((item) => <button key={item} className={filter === item ? 'active' : ''} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div><div className="section-heading"><h2>All Calisthenics videos</h2><span className="small muted">{skillMatches.length} videos</span></div>
+      {skillMatches.length ? <div className="library-grid">{skillMatches.map((profile) => <article key={profile.video.video_id} className="panel calisthenics-library-card"><p className="eyebrow">{profile.format === 'tutorial' ? 'TECHNIQUE LESSON' : 'ADAPTED FOLLOW-ALONG'}</p><VideoCard video={profile.video} play={() => play({ ...profile.video, playbackGuidance: { format: profile.format, title: 'Calisthenics library reference', instructions: [profile.use, 'Browsing a resource does not change your plan or complete any sets. Use Calisthenics → Today for the actual step order, exercise dose and rest.', 'No extra rounds, finishers, forced negatives or painful loading.'], prescription: [] } })} /><p>{profile.use}</p><p className="fine-print">Used in: {profile.sessions.join('; ')}. Source check: {profile.video.verified_date}; not a frame-by-frame review.</p></article>)}</div> : <div className="panel empty-state"><h3>No matching Calisthenics videos.</h3><p>Try a trainer, skill or a different format.</p><button className="button secondary" onClick={() => { setSearch(''); setFilter('All') }}>Clear filters</button></div>}
+    </section>}
   </>
 }
 
@@ -185,7 +195,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('Today')
   const [selected, setSelected] = useState<number | null>(null)
   const [holidayDate, setHolidayDate] = useState<string | undefined>()
-  const [video, setVideo] = useState<Video | SavedWorkout | null>(null)
+  const [video, setVideo] = useState<PlaybackVideo | SavedWorkout | null>(null)
   const [settings, setSettings] = useState(false)
   const [settingsMessage, setSettingsMessage] = useState('')
   const [dataRevision, setDataRevision] = useState(0)
@@ -207,9 +217,9 @@ function App() {
   function chooseDay(next: number) { setSelected(next); setTab('Today'); window.scrollTo({ top: 0, behavior: 'instant' }) }
   function navigate(next: Tab) { setTab(next); setHolidayDate(undefined); if (next === 'Today') setSelected(null); window.scrollTo({ top: 0, behavior: 'instant' }) }
   function openHolidays(date: string) { navigate('Plan'); setHolidayDate(date) }
-  function chooseProgramme(next: '84' | '30') {
+  function chooseProgramme(next: '84' | '30' | 'calisthenics') {
     if (next === activeProgramme) return
-    if (commit({ ...state, activeProgramme: next, ...(next === '30' ? { recomposition: state.recomposition ?? initialBlock() } : {}) })) {
+    if (commit({ ...state, activeProgramme: next, ...(next === '30' ? { recomposition: state.recomposition ?? initialBlock() } : {}), ...(next === 'calisthenics' ? { calisthenics: state.calisthenics ?? initialCalisthenics(today) } : {}) })) {
       timer.reset(); setSelected(null); setDataRevision((value) => value + 1)
     }
   }
@@ -236,16 +246,17 @@ function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="app-header"><button className="brand" onClick={() => navigate('Today')} aria-label="DayStrong home"><span className="brand-mark"><Zap size={24} fill="currentColor" /></span><span>day<strong>strong</strong><small>YOUR PERSONAL WORKOUT SPACE</small></span></button><div className="header-right"><span className="privacy-badge"><LockKeyhole size={13} /> Just for you</span><NotificationCenter key={dataRevision} state={state} commit={commit} blocked={blocked} openToday={() => navigate('Today')} openPlan={() => navigate('Plan')} openSettings={() => { setSettings(true); setSettingsMessage('') }} /><button className="icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => commit({ ...state, theme: dark ? 'light' : 'dark' })}>{dark ? <Sun size={20} /> : <Moon size={20} />}</button><button className="icon-button settings-button" onClick={() => { setSettings(true); setSettingsMessage('') }} aria-label="Settings and backup"><Settings2 size={20} /></button></div></header>
-    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>{activeProgramme === '30' ? '30 DAYS' : state.flexible?.[state.startDate] ? 'YOUR PACE' : '84 DAYS'} &middot; ONE STRONGER YOU</span></nav>
+    <nav className="desktop-nav" aria-label="Main navigation">{tabs.map(({ name, icon: Icon }) => <button key={name} onClick={() => navigate(name)} className={tab === name ? 'active' : ''} aria-current={tab === name ? 'page' : undefined}><Icon size={18} />{name}</button>)}<span>{activeProgramme === 'calisthenics' ? 'SKILLS + STRENGTH' : activeProgramme === '30' ? '30 DAYS' : state.flexible?.[state.startDate] ? 'YOUR PACE' : '84 DAYS'} &middot; ONE STRONGER YOU</span></nav>
     <main id="main">
       {!online && <div className="status-banner"><WifiOff size={17} /><span>Offline: plan and logs available. YouTube playback needs internet.</span></div>}
       {error && <div role="alert" className="status-banner error"><Info size={19} /><span>{error} <button className="text-button" onClick={() => setSettings(true)}>Open Settings</button></span></div>}
-      <div className="programme-tabs" role="group" aria-label="Workout programme"><button className={activeProgramme === '30' ? 'active' : ''} aria-pressed={activeProgramme === '30'} onClick={() => chooseProgramme('30')}>30-day block</button><button className={activeProgramme === '84' ? 'active' : ''} aria-pressed={activeProgramme === '84'} onClick={() => chooseProgramme('84')}>Workout 84 days</button></div>
+      <div className="programme-tabs" role="group" aria-label="Workout programme"><button className={activeProgramme === 'calisthenics' ? 'active' : ''} aria-pressed={activeProgramme === 'calisthenics'} onClick={() => chooseProgramme('calisthenics')}>Calisthenics</button><button className={activeProgramme === '30' ? 'active' : ''} aria-pressed={activeProgramme === '30'} onClick={() => chooseProgramme('30')}>30-day block</button><button className={activeProgramme === '84' ? 'active' : ''} aria-pressed={activeProgramme === '84'} onClick={() => chooseProgramme('84')}>Workout 84 days</button></div>
       {swError && <div role="alert" className="status-banner error"><Info size={19} /><span>{swError}</span></div>}
       {needRefresh && <div className="status-banner"><Sparkles size={18} /><span>A new app version is ready. Save open forms before updating.</span><button className="text-button" onClick={() => { void updateServiceWorker(true) }}>Update</button></div>}
       {offlineReady && <div className="status-banner good offline-ready-notice" role="status"><ShieldCheck size={18} /><span>Your app shell is ready offline. Videos still need internet.</span><button className="icon-button" aria-label="Dismiss offline notice" onClick={() => setOfflineReady(false)}><Check size={17} /></button></div>}
       {(tab !== 'Today' || !day.ids.length || flexibleRest) && timer.phase !== 'idle' && <div className="status-banner" role={timer.phase === 'finished' ? 'status' : undefined}><Clock3 size={18} /><span>{timer.phase === 'finished' ? 'Rest complete. Continue only when ready.' : `Rest timer: ${timer.display}${timer.phase === 'paused' ? ' (paused)' : ''}`}</span><button className="text-button" onClick={() => { timer.reset() }}>Reset timer</button></div>}
       {activeProgramme === '30' && (tab === 'Today' || tab === 'Plan' || tab === 'Progress') && <RecompositionBlock key={`${tab}/${dataRevision}`} view={tab} state={state} commit={commit} today={today} play={setVideo} />}
+      {activeProgramme === 'calisthenics' && (tab === 'Today' || tab === 'Plan' || tab === 'Progress') && <CalisthenicsBlock key={`${tab}/${dataRevision}`} view={tab} state={state} commit={commit} today={today} play={setVideo} />}
       {activeProgramme === '84' && tab === 'Today' && (flexibleRest ? <FlexibleDay key={`${state.startDate}/${today}/${dataRevision}`} state={state} commit={commit} today={today} days={days} choose={chooseDay} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(today)} /> : <Today key={`${state.startDate}/${day.day}/${dataRevision}`} day={day} state={state} commit={commit} play={setVideo} today={today} previous={index > 0 ? () => chooseDay(index - 1) : undefined} next={index < days.length - 1 ? () => chooseDay(index + 1) : undefined} goToday={() => setSelected(null)} timer={timer} openNutrition={() => navigate('Nutrition')} openHolidays={() => openHolidays(day.date)} />)}
       {activeProgramme === '84' && tab === 'Plan' && <Plan key={`${state.startDate}/${dataRevision}`} days={days} state={state} choose={chooseDay} today={today} commit={commit} holidayDate={holidayDate} />}
       {tab === 'Library' && <VideoLibrary key={dataRevision} state={state} commit={commit} play={setVideo} />}
